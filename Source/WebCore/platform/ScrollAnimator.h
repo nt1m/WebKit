@@ -125,6 +125,9 @@ public:
     NODELETE const LayoutScrollSnapOffsetsInfo* snapOffsetsInfo() const;
     void resnapAfterLayout();
 
+    void updateScrollSnapChangingTargets();
+    void updateScrollSnapChangeTargets();
+
     ScrollAnimationStatus serviceScrollAnimation(MonotonicTime);
 
 protected:
@@ -185,6 +188,10 @@ protected:
     const UniqueRef<KeyboardScrollingAnimator> m_keyboardScrollingAnimator;
 
 private:
+    // https://drafts.csswg.org/css-scroll-snap-2/#snap-events
+    ScrollSnapTargets m_scrollSnapChangingTargets;
+    ScrollSnapTargets m_scrollSnapChangeTargets;
+
     bool m_scrollAnimationScheduled { false };
 };
 
