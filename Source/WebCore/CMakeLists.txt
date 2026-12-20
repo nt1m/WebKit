@@ -1042,8 +1042,12 @@ set(WebCore_NON_SVG_IDL_FILES
     crypto/parameters/RsaPssParams.idl
     crypto/parameters/X25519Params.idl
 
+    css/CSSApplyBlockRule.idl
+    css/CSSApplyStatementRule.idl
     css/CSSConditionRule.idl
     css/CSSContainerRule.idl
+    css/CSSContentsBlockRule.idl
+    css/CSSContentsStatementRule.idl
     css/CSSCounterStyleRule.idl
     css/CSSEnvironmentMapRule.idl
     css/CSSFontFaceDescriptors.idl

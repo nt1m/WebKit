@@ -26,6 +26,10 @@
 #include "config.h"
 #include "StyleRuleMixin.h"
 
+#include "CSSMarkup.h"
+#include "CSSSubstitutionParser.h"
+#include <wtf/text/StringBuilder.h>
+
 namespace WebCore {
 
 Ref<StyleRuleMixin> StyleRuleMixin::create(const AtomString& name, Vector<Parameter>&& parameters, Vector<Ref<StyleRuleBase>>&& rules)
@@ -41,5 +45,102 @@ StyleRuleMixin::StyleRuleMixin(const AtomString& name, Vector<Parameter>&& param
 }
 
 StyleRuleMixin::StyleRuleMixin(const StyleRuleMixin&) = default;
+
+Ref<StyleRuleApply> StyleRuleApply::createStatement(const AtomString& name, FixedVector<Ref<CSSVariableData>>&& arguments)
+{
+    return adoptRef(*new StyleRuleApply(StyleRuleType::ApplyStatement, name, WTF::move(arguments), { }));
+}
+
+Ref<StyleRuleApply> StyleRuleApply::createBlock(const AtomString& name, FixedVector<Ref<CSSVariableData>>&& arguments, Vector<Ref<StyleRuleBase>>&& contentsBlock)
+{
+    return adoptRef(*new StyleRuleApply(StyleRuleType::ApplyBlock, name, WTF::move(arguments), WTF::move(contentsBlock)));
+}
+
+StyleRuleApply::StyleRuleApply(StyleRuleType type, const AtomString& name, FixedVector<Ref<CSSVariableData>>&& arguments, Vector<Ref<StyleRuleBase>>&& contentsBlock)
+    : StyleRuleGroup(type, WTF::move(contentsBlock))
+    , m_name(name)
+    , m_arguments(WTF::move(arguments))
+{
+}
+
+StyleRuleApply::StyleRuleApply(const StyleRuleApply&) = default;
+
+Ref<StyleRuleContents> StyleRuleContents::createStatement()
+{
+    return adoptRef(*new StyleRuleContents(StyleRuleType::ContentsStatement, { }));
+}
+
+Ref<StyleRuleContents> StyleRuleContents::createBlock(Vector<Ref<StyleRuleBase>>&& fallbackBlock)
+{
+    return adoptRef(*new StyleRuleContents(StyleRuleType::ContentsBlock, WTF::move(fallbackBlock)));
+}
+
+StyleRuleContents::StyleRuleContents(StyleRuleType type, Vector<Ref<StyleRuleBase>>&& fallbackBlock)
+    : StyleRuleGroup(type, WTF::move(fallbackBlock))
+{
+}
+
+StyleRuleContents::StyleRuleContents(const StyleRuleContents&) = default;
+
+String applyRuleNameForBindings(const StyleRuleApply& rule)
+{
+    StringBuilder builder;
+    serializeIdentifier(builder, rule.name());
+    return builder.toString();
+}
+
+Vector<String> applyRuleArgumentsForBindings(const StyleRuleApply& rule)
+{
+    return WTF::map(rule.arguments().span(), [](auto& argument) {
+        return argument->serialize();
+    });
+}
+
+// https://drafts.csswg.org/css-mixins/#serialize-a-function-argument
+static void serializeFunctionArgument(StringBuilder& builder, const CSSVariableData& argument)
+{
+    auto serializedArgument = argument.serialize();
+
+    // An argument starting with <dashed-ident> <colon> is reserved for named arguments, so it is only valid in braces.
+    // https://github.com/w3c/csswg-drafts/issues/11749
+    auto needsBraces = [&] {
+        auto range = argument.tokenRange();
+        if (CSSSubstitutionParser::startsWithReservedNamedArgument(range))
+            return true;
+        for (; !range.atEnd(); range.consumeComponentValue()) {
+            if (range.peek().type() == CommaToken || range.peek().type() == LeftBraceToken)
+                return true;
+        }
+        return false;
+    };
+
+    if (!needsBraces()) {
+        builder.append(serializedArgument);
+        return;
+    }
+    builder.append("{ "_s, serializedArgument, " }"_s);
+}
+
+// https://drafts.csswg.org/css-mixins/#serialize-an-apply-prelude
+void serializeApplyRulePrelude(StringBuilder& builder, const StyleRuleApply& rule)
+{
+    serializeIdentifier(builder, rule.name());
+
+    auto& arguments = rule.arguments();
+    if (arguments.isEmpty())
+        return;
+
+    builder.append('(');
+    auto separator = ""_s;
+    for (auto& argument : arguments) {
+        builder.append(separator);
+        serializeFunctionArgument(builder, argument);
+        separator = ", "_s;
+    }
+    // A final empty argument is dropped when parsing, so keep it with an extra comma.
+    if (arguments.last()->tokens().isEmpty())
+        builder.append(',');
+    builder.append(')');
+}
 
 }

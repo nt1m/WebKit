@@ -115,9 +115,13 @@ namespace WebCore {
     macro(CredentialsContainer) \
     macro(CryptoKey) \
     macro(CSSAnimation) \
+    macro(CSSApplyBlockRule) \
+    macro(CSSApplyStatementRule) \
     macro(CSSCounterStyleRule) \
     macro(CSSColor) \
     macro(CSSColorValue) \
+    macro(CSSContentsBlockRule) \
+    macro(CSSContentsStatementRule) \
     macro(CSSEnvironmentMapRule) \
     macro(CSSFunctionDeclarations) \
     macro(CSSFunctionDescriptors) \

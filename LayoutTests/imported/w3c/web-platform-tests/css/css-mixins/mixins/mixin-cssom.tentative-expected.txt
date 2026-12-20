@@ -1,12 +1,12 @@
 
 PASS serialization of @mixin
-FAIL serialization of rule with @apply assert_equals: expected "#foo {\n  @apply --m1;\n}" but got "#foo { }"
-FAIL serialization of @mixin with @contents assert_equals: expected "@mixin --m2 { @contents; }" but got "@mixin --m2 { }"
-FAIL serialization of rule with @apply and contents argument assert_equals: expected "#foo {\n  color: red;\n  @apply --m2 { color: green; }\n}" but got "#foo { color: red; }"
+PASS serialization of rule with @apply
+PASS serialization of @mixin with @contents
+PASS serialization of rule with @apply and contents argument
 PASS @apply is not legal at top level
 PASS serialization of @mixin with parameters
 PASS serialization of @mixin defined without a parameter list
-FAIL serialization of @apply with an empty contents block assert_equals: expected "#foo {\n  @apply --m5 { }\n}" but got "#foo { }"
+PASS serialization of @apply with an empty contents block
 PASS @function and @mixin serialize parameters consistently: --untyped
 PASS @function and @mixin serialize parameters consistently: --typed <length>
 PASS @function and @mixin serialize parameters consistently: --union type(<length> | auto): 10px
@@ -15,25 +15,25 @@ PASS @function and @mixin serialize parameters consistently: --braces: {color: r
 PASS @function and @mixin serialize parameters consistently: --empty:
 PASS @function and @mixin serialize parameters consistently: --escaped\ name: red
 PASS @function and @mixin serialize parameters consistently: --first <length>: 1em, --second, --third: blue
-FAIL serialization of @apply preserves arguments undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply preserves an argument containing a comma undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "{--custom: red}" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "{{color: red}}" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "var(--shade, red)" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "'red'" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "\"red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "'red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "\"red\\\"" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "\"red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "'red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "red\\\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "url(https://example.test/red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "url(red\\)" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "var(--shade, [red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "{red, var(--shade, [blue" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "{{color: red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "red/* comment" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "var(--shade, red/* comment" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @apply round-trips argument "red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
-FAIL serialization of @contents preserves fallback declarations assert_true: expected true got false
+PASS serialization of @apply preserves arguments
+PASS serialization of @apply preserves an argument containing a comma
+PASS serialization of @apply round-trips argument "{--custom: red}"
+PASS serialization of @apply round-trips argument "{{color: red}}"
+PASS serialization of @apply round-trips argument "var(--shade, red)"
+FAIL serialization of @apply round-trips argument "'red'" assert_equals: expected "@apply --m1('red');" but got "@apply --m1(\"red\");"
+PASS serialization of @apply round-trips argument "\"red"
+PASS serialization of @apply round-trips argument "'red"
+PASS serialization of @apply round-trips argument "\"red\\\""
+PASS serialization of @apply round-trips argument "\"red\\"
+PASS serialization of @apply round-trips argument "'red\\"
+PASS serialization of @apply round-trips argument "red\\\\"
+FAIL serialization of @apply round-trips argument "url(https://example.test/red" assert_equals: expected "@apply --m1(url(https\\:\\/\\/example\\.test\\/red));" but got "@apply --m1(url(https://example.test/red));"
+PASS serialization of @apply round-trips argument "url(red\\)"
+PASS serialization of @apply round-trips argument "var(--shade, [red"
+PASS serialization of @apply round-trips argument "{red, var(--shade, [blue"
+PASS serialization of @apply round-trips argument "{{color: red"
+PASS serialization of @apply round-trips argument "red/* comment"
+FAIL serialization of @apply round-trips argument "var(--shade, red/* comment" assert_equals: expected "@apply --m1(var(--shade, red/* comment*/));" but got "@apply --m1(var(--shade, red));"
+PASS serialization of @apply round-trips argument "red\\"
+PASS serialization of @contents preserves fallback declarations
 

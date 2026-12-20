@@ -142,6 +142,10 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::FunctionDeclarations:
     // FIXME: Support mixins in Web Inspector.
     case StyleRuleType::Mixin:
+    case StyleRuleType::ApplyStatement:
+    case StyleRuleType::ApplyBlock:
+    case StyleRuleType::ContentsStatement:
+    case StyleRuleType::ContentsBlock:
         // These rule types do not contain rules that apply directly to an element (i.e. these rules should not appear
         // in the Styles details sidebar of the Elements tab in Web Inspector).
         return RuleFlatteningStrategy::Ignore;

@@ -100,7 +100,11 @@ ExceptionOr<unsigned> CSSGroupingRule::insertRule(const String& ruleString, unsi
         return Exception { ExceptionCode::HierarchyRequestError };
     }
 
-    if ((hasStyleRuleAncestor() || m_groupRule->isMixinRule()) && !newRule->isStyleRule() && !newRule->isNestedGroupRule() && !newRule->isNestedDeclarationsRule())
+    if ((hasStyleRuleAncestor() || m_groupRule->isMixinRule()) && !newRule->isAllowedInStyleRuleBody())
+        return Exception { ExceptionCode::HierarchyRequestError };
+
+    // The blocks of @apply and @contents are declaration lists.
+    if ((m_groupRule->isApplyRule() || m_groupRule->isContentsRule()) && !newRule->isNestedDeclarationsRule())
         return Exception { ExceptionCode::HierarchyRequestError };
 
     CSSStyleSheet::RuleMutationScope mutationScope(this);

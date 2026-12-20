@@ -51,6 +51,8 @@ public:
     {
         return adoptRef(*new CSSVariableData(range, isAttrTainted, context));
     }
+    // Closes the blocks that the end of the stylesheet left open, so that the value serializes to text that parses the same.
+    static Ref<CSSVariableData> createClosingOpenBlocks(const CSSParserTokenRange&, const CSSParserContext&);
 
     CSSParserTokenRange tokenRange() const LIFETIME_BOUND { return m_tokens; }
     const CSSParserContext& context() const LIFETIME_BOUND { return m_context; }

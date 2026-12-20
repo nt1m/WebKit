@@ -250,8 +250,7 @@ ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigne
         if (!newRule)
             return Exception { ExceptionCode::SyntaxError };
     }
-    // We only accepts style rule, nested group rule (@media,...) or nested declarations inside style rules.
-    if (!newRule->isStyleRule() && !newRule->isNestedGroupRule() && !newRule->isNestedDeclarationsRule())
+    if (!newRule->isAllowedInStyleRuleBody())
         return Exception { ExceptionCode::HierarchyRequestError };
 
     CSSStyleSheet::RuleMutationScope mutationScope(this);

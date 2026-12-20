@@ -1,0 +1,28 @@
+
+PASS CSSApplyStatementRule
+PASS CSSApplyBlockRule
+PASS @apply arguments ()
+PASS @apply arguments ( )
+PASS @apply arguments (a,)
+PASS @apply arguments (,)
+PASS @apply arguments (a,,)
+PASS @apply arguments (a,,b)
+PASS @apply arguments ( a , b )
+PASS An @apply argument starting with a dashed ident and a colon is only valid in braces
+PASS At-rules are invalid in the contents block of @apply
+PASS Style rules are invalid in the contents block of @apply
+FAIL A style rule in the contents block of @apply does not invalidate the declarations after it assert_equals: expected 1 but got 0
+PASS Only declarations can be inserted into the contents block of @apply
+PASS CSSContentsStatementRule and CSSContentsBlockRule
+PASS @contents is invalid outside of a mixin body
+PASS Any mixin accepts a contents block
+PASS @apply can be inserted into a style rule
+PASS @apply can be inserted into a nested style rule
+PASS @apply can be inserted into a nested group rule
+PASS @apply can be inserted into a mixin
+PASS @apply can be inserted into a nested group rule in a mixin
+PASS @apply cannot be inserted outside of a style rule
+PASS @contents can be inserted into a mixin body
+PASS @contents cannot be inserted outside of a mixin body
+PASS Only declarations can be inserted into the fallback block of @contents
+

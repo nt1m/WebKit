@@ -48,9 +48,11 @@ class CSSTokenizer;
 class StyleRuleCounterStyle;
 class StyleRuleKeyframe;
 class StyleRule;
+class StyleRuleApply;
 class StyleRuleBase;
 class StyleRuleCharset;
 class StyleRuleContainer;
+class StyleRuleContents;
 class StyleRuleFontFace;
 class StyleRuleFontFeatureValues;
 class StyleRuleFontFeatureValuesBlock;
@@ -179,6 +181,9 @@ private:
     RefPtr<StyleRulePositionTry> consumePositionTryRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
     RefPtr<StyleRuleFunction> consumeFunctionRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
     RefPtr<StyleRuleMixin> consumeMixinRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
+    RefPtr<StyleRuleApply> consumeApplyRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block);
+    RefPtr<StyleRuleContents> consumeContentsRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block);
+    Vector<Ref<StyleRuleBase>> consumeNestedDeclarationsBlock(CSSParserTokenRange block);
 #if ENABLE(SPATIAL_PORTAL)
     RefPtr<StyleRuleEnvironmentMap> consumeEnvironmentMapRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
 #endif

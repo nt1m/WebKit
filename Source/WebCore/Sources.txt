@@ -944,6 +944,8 @@ crypto/keys/CryptoKeyRSA.cpp
 crypto/keys/CryptoKeyRSAComponents.cpp
 crypto/keys/CryptoKeyRaw.cpp
 css/CSSAppleColorFilterValue.cpp
+css/CSSApplyBlockRule.cpp
+css/CSSApplyStatementRule.cpp
 css/CSSBackgroundRepeatValue.cpp
 css/CSSBasicShapeValue.cpp
 css/CSSBorderImageOutsetValue.cpp
@@ -961,6 +963,8 @@ css/CSSColorValue.cpp
 css/CSSComputedStyleDeclaration.cpp @header:RenderStyleGetters
 css/CSSConditionRule.cpp
 css/CSSContainerRule.cpp
+css/CSSContentsBlockRule.cpp
+css/CSSContentsStatementRule.cpp
 css/CSSContentValue.cpp
 css/CSSCounterStyleDescriptors.cpp
 css/CSSCounterStyleRegistry.cpp
@@ -4086,8 +4090,12 @@ JSCDATASection.cpp
 JSCallToActionLabel.cpp
 JSCSSAnimation.cpp
 JSCSSAnimationEvent.cpp
+JSCSSApplyBlockRule.cpp
+JSCSSApplyStatementRule.cpp
 JSCSSConditionRule.cpp
 JSCSSContainerRule.cpp
+JSCSSContentsBlockRule.cpp
+JSCSSContentsStatementRule.cpp
 JSCSSCounterStyleRule.cpp
 JSCSSEnvironmentMapRule.cpp
 JSCSSFontFaceDescriptors.cpp

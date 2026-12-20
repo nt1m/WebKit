@@ -1207,6 +1207,10 @@
 		318EAD4D1FA91380008CEF86 /* ImageBitmapRenderingContextSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = 318EAD4A1FA91157008CEF86 /* ImageBitmapRenderingContextSettings.h */; };
 		319848011A1D817B00A13318 /* CSSAnimationEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 319847FF1A1D816700A13318 /* CSSAnimationEvent.h */; };
 		3198480C1A1E6CE800A13318 /* JSCSSAnimationEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 319848041A1E6B5D00A13318 /* JSCSSAnimationEvent.h */; };
+		59673F2236C90D2D835F88E1 /* JSCSSContentsBlockRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 34BA861F70E87E120D097A6A /* JSCSSContentsBlockRule.h */; };
+		EF0F6BC24AA6CAD7985080D7 /* JSCSSContentsStatementRule.h in Headers */ = {isa = PBXBuildFile; fileRef = FF601BA21216E07946F10157 /* JSCSSContentsStatementRule.h */; };
+		4A57BCCDD2CACCC7AA4C26D6 /* JSCSSApplyBlockRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 12B3F0BC5930B68334FC980D /* JSCSSApplyBlockRule.h */; };
+		AF162E5BAE9F60B1C778B068 /* JSCSSApplyStatementRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 23176823010E11CBE4EA626F /* JSCSSApplyStatementRule.h */; };
 		319FBD5F15D2F464009640A6 /* CachedImageClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 319FBD5D15D2F444009640A6 /* CachedImageClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		60254E78C54675524510870F /* VisibleInViewportState.h in Headers */ = {isa = PBXBuildFile; fileRef = 269BD04123AE6F52DB03DB38 /* VisibleInViewportState.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		31A795C71888BCB200382F90 /* ANGLEInstancedArrays.h in Headers */ = {isa = PBXBuildFile; fileRef = 31A795C21888B72400382F90 /* ANGLEInstancedArrays.h */; };
@@ -7041,6 +7045,10 @@
 		E46C794B1F13E82B00F371E1 /* StyleInvalidationFunctions.h in Headers */ = {isa = PBXBuildFile; fileRef = E4A1822F1F13BE5800FEF698 /* StyleInvalidationFunctions.h */; };
 		E47127CB163438AE00ED6F5A /* StyleInvalidator.h in Headers */ = {isa = PBXBuildFile; fileRef = E47A97CF163059FC005DCD99 /* StyleInvalidator.h */; };
 		E476EF4A27E07A410056AC6E /* CSSContainerRule.h in Headers */ = {isa = PBXBuildFile; fileRef = E476EF4827E07A1A0056AC6E /* CSSContainerRule.h */; };
+		DDCE3CD77030EDEF6BE68181 /* CSSContentsBlockRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B0CEC7633AE68D3BD49DCFA /* CSSContentsBlockRule.h */; };
+		A359912EE321E0D47700883D /* CSSContentsStatementRule.h in Headers */ = {isa = PBXBuildFile; fileRef = B98E6776A56A41C26E8D7CAB /* CSSContentsStatementRule.h */; };
+		6650DEFD6B4EF267FC19B4C1 /* CSSApplyBlockRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 814E5731308382EE5916FCB9 /* CSSApplyBlockRule.h */; };
+		A478E44CAC3A5AFEAA55013B /* CSSApplyStatementRule.h in Headers */ = {isa = PBXBuildFile; fileRef = B0A4C471497FBCEEB19056AB /* CSSApplyStatementRule.h */; };
 		E4778B80115A581A00B5D372 /* JSCustomEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = E4778B7E115A581A00B5D372 /* JSCustomEvent.h */; };
 		E47B4BE80E71241600038854 /* CachedResourceHandle.h in Headers */ = {isa = PBXBuildFile; fileRef = E47B4BE60E71241600038854 /* CachedResourceHandle.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E47C392D1FE6E0F300BBBC6B /* RenderTreeBuilder.h in Headers */ = {isa = PBXBuildFile; fileRef = E47C392A1FE6E0DE00BBBC6B /* RenderTreeBuilder.h */; };
@@ -10751,6 +10759,10 @@
 		319848001A1D816700A13318 /* CSSAnimationEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = CSSAnimationEvent.idl; sourceTree = "<group>"; };
 		319848031A1E6B5D00A13318 /* JSCSSAnimationEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSAnimationEvent.cpp; sourceTree = "<group>"; };
 		319848041A1E6B5D00A13318 /* JSCSSAnimationEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSAnimationEvent.h; sourceTree = "<group>"; };
+		0A4E4C2F113A7186C1C14D59 /* JSCSSApplyBlockRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSApplyBlockRule.cpp; sourceTree = "<group>"; };
+		12B3F0BC5930B68334FC980D /* JSCSSApplyBlockRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSApplyBlockRule.h; sourceTree = "<group>"; };
+		C489B1B2F511425E169B0F52 /* JSCSSApplyStatementRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSApplyStatementRule.cpp; sourceTree = "<group>"; };
+		23176823010E11CBE4EA626F /* JSCSSApplyStatementRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSApplyStatementRule.h; sourceTree = "<group>"; };
 		319BDE4F1E7A858A00BA296C /* JSRTCIceTransport.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSRTCIceTransport.cpp; sourceTree = "<group>"; };
 		319BDE501E7A858A00BA296C /* JSRTCIceTransport.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSRTCIceTransport.h; sourceTree = "<group>"; };
 		319BDE521E7A86C100BA296C /* JSRTCIceTransportState.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSRTCIceTransportState.cpp; sourceTree = "<group>"; };
@@ -16365,6 +16377,10 @@
 		930AAC9B250EC2F30013DA9F /* CSSGroupingRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSGroupingRule.idl; sourceTree = "<group>"; };
 		930AAC9C250ED4080013DA9F /* JSCSSConditionRule.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSConditionRule.cpp; sourceTree = "<group>"; };
 		930AAC9D250ED4090013DA9F /* JSCSSConditionRule.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSConditionRule.h; sourceTree = "<group>"; };
+		223B65E6B13AA30EDF541D85 /* JSCSSContentsBlockRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSContentsBlockRule.cpp; sourceTree = "<group>"; };
+		34BA861F70E87E120D097A6A /* JSCSSContentsBlockRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSContentsBlockRule.h; sourceTree = "<group>"; };
+		4A236B874DFE6E7DDCBEB9B6 /* JSCSSContentsStatementRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSContentsStatementRule.cpp; sourceTree = "<group>"; };
+		FF601BA21216E07946F10157 /* JSCSSContentsStatementRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSContentsStatementRule.h; sourceTree = "<group>"; };
 		930AACA0250ED4110013DA9F /* JSCSSGroupingRule.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSGroupingRule.h; sourceTree = "<group>"; };
 		930AACA1250ED4110013DA9F /* JSCSSGroupingRule.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSGroupingRule.cpp; sourceTree = "<group>"; };
 		930BE42A29F46E2F00214945 /* InlineLevelBoxInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = InlineLevelBoxInlines.h; sourceTree = "<group>"; };
@@ -19657,6 +19673,12 @@
 		BC3078B62D00D33400630D75 /* CSSFilterValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSFilterValue.h; sourceTree = "<group>"; };
 		BC3078B72D00D34300630D75 /* CSSFilterValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSFilterValue.cpp; sourceTree = "<group>"; };
 		BC3078B82D00D3E800630D75 /* CSSAppleColorFilterValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSAppleColorFilterValue.h; sourceTree = "<group>"; };
+		FCC58114430E9978599A75D6 /* CSSApplyBlockRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSApplyBlockRule.cpp; sourceTree = "<group>"; };
+		814E5731308382EE5916FCB9 /* CSSApplyBlockRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSApplyBlockRule.h; sourceTree = "<group>"; };
+		25E5DD615D339525287FCB15 /* CSSApplyBlockRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSApplyBlockRule.idl; sourceTree = "<group>"; };
+		A53AF0248D817611839C57F1 /* CSSApplyStatementRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSApplyStatementRule.cpp; sourceTree = "<group>"; };
+		B0A4C471497FBCEEB19056AB /* CSSApplyStatementRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSApplyStatementRule.h; sourceTree = "<group>"; };
+		27B67C8CB1C6979617E5D389 /* CSSApplyStatementRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSApplyStatementRule.idl; sourceTree = "<group>"; };
 		BC3078B92D00D3E800630D75 /* CSSAppleColorFilterValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSAppleColorFilterValue.cpp; sourceTree = "<group>"; };
 		BC3078BA2D020FA000630D75 /* StyleFilter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFilter.h; sourceTree = "<group>"; };
 		BC3078BB2D020FA000630D75 /* StyleFilter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleFilter.cpp; sourceTree = "<group>"; };
@@ -23248,6 +23270,12 @@
 		E46B724F2B61141D00A1F9B5 /* StyleSheetContentsCache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StyleSheetContentsCache.h; sourceTree = "<group>"; };
 		E476EF4727E07A020056AC6E /* CSSContainerRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSContainerRule.idl; sourceTree = "<group>"; };
 		E476EF4827E07A1A0056AC6E /* CSSContainerRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSContainerRule.h; sourceTree = "<group>"; };
+		E2920795F79071ED85A13D33 /* CSSContentsBlockRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSContentsBlockRule.cpp; sourceTree = "<group>"; };
+		7B0CEC7633AE68D3BD49DCFA /* CSSContentsBlockRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSContentsBlockRule.h; sourceTree = "<group>"; };
+		4AE8FDEA99D5541944DE772E /* CSSContentsBlockRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSContentsBlockRule.idl; sourceTree = "<group>"; };
+		9851A5FABB505C16AB7C0E7E /* CSSContentsStatementRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSContentsStatementRule.cpp; sourceTree = "<group>"; };
+		B98E6776A56A41C26E8D7CAB /* CSSContentsStatementRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSContentsStatementRule.h; sourceTree = "<group>"; };
+		E5ED5D32C66D650028CA1D69 /* CSSContentsStatementRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSContentsStatementRule.idl; sourceTree = "<group>"; };
 		E476EF4927E07A280056AC6E /* CSSContainerRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSContainerRule.cpp; sourceTree = "<group>"; };
 		E4778B7D115A581A00B5D372 /* JSCustomEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCustomEvent.cpp; sourceTree = "<group>"; };
 		E4778B7E115A581A00B5D372 /* JSCustomEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCustomEvent.h; sourceTree = "<group>"; };
@@ -36039,6 +36067,10 @@
 			children = (
 				930AAC9C250ED4080013DA9F /* JSCSSConditionRule.cpp */,
 				930AAC9D250ED4090013DA9F /* JSCSSConditionRule.h */,
+				223B65E6B13AA30EDF541D85 /* JSCSSContentsBlockRule.cpp */,
+				34BA861F70E87E120D097A6A /* JSCSSContentsBlockRule.h */,
+				4A236B874DFE6E7DDCBEB9B6 /* JSCSSContentsStatementRule.cpp */,
+				FF601BA21216E07946F10157 /* JSCSSContentsStatementRule.h */,
 				BC2388152D89DE7200698102 /* JSCSSFontFaceDescriptors.cpp */,
 				BC2388142D89DE7200698102 /* JSCSSFontFaceDescriptors.h */,
 				BC46C1F20C0DDC8F0020CFC3 /* JSCSSFontFaceRule.cpp */,
@@ -36235,6 +36267,10 @@
 				79AC9217109945C80021266E /* JSCompositionEvent.h */,
 				319848031A1E6B5D00A13318 /* JSCSSAnimationEvent.cpp */,
 				319848041A1E6B5D00A13318 /* JSCSSAnimationEvent.h */,
+				0A4E4C2F113A7186C1C14D59 /* JSCSSApplyBlockRule.cpp */,
+				12B3F0BC5930B68334FC980D /* JSCSSApplyBlockRule.h */,
+				C489B1B2F511425E169B0F52 /* JSCSSApplyStatementRule.cpp */,
+				23176823010E11CBE4EA626F /* JSCSSApplyStatementRule.h */,
 				E17B492016A9B8FF001C8839 /* JSCSSTransitionEvent.cpp */,
 				E17B491F16A9B8FF001C8839 /* JSCSSTransitionEvent.h */,
 				E4778B7D115A581A00B5D372 /* JSCustomEvent.cpp */,
@@ -42475,6 +42511,12 @@
 				4CA012DB29A7D56700C260C6 /* counterStyles.css */,
 				BC3078B92D00D3E800630D75 /* CSSAppleColorFilterValue.cpp */,
 				BC3078B82D00D3E800630D75 /* CSSAppleColorFilterValue.h */,
+				FCC58114430E9978599A75D6 /* CSSApplyBlockRule.cpp */,
+				814E5731308382EE5916FCB9 /* CSSApplyBlockRule.h */,
+				25E5DD615D339525287FCB15 /* CSSApplyBlockRule.idl */,
+				A53AF0248D817611839C57F1 /* CSSApplyStatementRule.cpp */,
+				B0A4C471497FBCEEB19056AB /* CSSApplyStatementRule.h */,
+				27B67C8CB1C6979617E5D389 /* CSSApplyStatementRule.idl */,
 				0FB9F15328A8417900666E64 /* CSSBackgroundRepeatValue.cpp */,
 				0FB9F15428A8417900666E64 /* CSSBackgroundRepeatValue.h */,
 				FBD6AF8615EF21D4008B7110 /* CSSBasicShapeValue.cpp */,
@@ -42511,6 +42553,12 @@
 				E476EF4927E07A280056AC6E /* CSSContainerRule.cpp */,
 				E476EF4827E07A1A0056AC6E /* CSSContainerRule.h */,
 				E476EF4727E07A020056AC6E /* CSSContainerRule.idl */,
+				E2920795F79071ED85A13D33 /* CSSContentsBlockRule.cpp */,
+				7B0CEC7633AE68D3BD49DCFA /* CSSContentsBlockRule.h */,
+				4AE8FDEA99D5541944DE772E /* CSSContentsBlockRule.idl */,
+				9851A5FABB505C16AB7C0E7E /* CSSContentsStatementRule.cpp */,
+				B98E6776A56A41C26E8D7CAB /* CSSContentsStatementRule.h */,
+				E5ED5D32C66D650028CA1D69 /* CSSContentsStatementRule.idl */,
 				BC9156382FC0DBD700C668BF /* CSSContentValue.cpp */,
 				BC9156372FC0DBD700C668BF /* CSSContentValue.h */,
 				4CB808842964AF4700BC59FE /* CSSCounterStyleDescriptors.cpp */,
@@ -45745,6 +45793,8 @@
 				7ABA250328AAF2D4005D4F6D /* CSPViolationReportBody.h in Headers */,
 				71C29E32203CE781008F36D2 /* CSSAnimation.h in Headers */,
 				319848011A1D817B00A13318 /* CSSAnimationEvent.h in Headers */,
+				6650DEFD6B4EF267FC19B4C1 /* CSSApplyBlockRule.h in Headers */,
+				A478E44CAC3A5AFEAA55013B /* CSSApplyStatementRule.h in Headers */,
 				BCB272132CC1F21B00265123 /* CSSBasicShape.h in Headers */,
 				FBD6AF8815EF25C9008B7110 /* CSSBasicShapeValue.h in Headers */,
 				BC274B2F140EBEB200EADFA6 /* CSSBorderImageSliceValue.h in Headers */,
@@ -45777,6 +45827,8 @@
 				BCEA4790097CAAC80094C9E4 /* CSSComputedStyleDeclaration.h in Headers */,
 				930AAC9A250EB8490013DA9F /* CSSConditionRule.h in Headers */,
 				E476EF4A27E07A410056AC6E /* CSSContainerRule.h in Headers */,
+				DDCE3CD77030EDEF6BE68181 /* CSSContentsBlockRule.h in Headers */,
+				A359912EE321E0D47700883D /* CSSContentsStatementRule.h in Headers */,
 				C13C7465B9BB4EE4A7B17C13 /* CSSCoordinatePair.h in Headers */,
 				BC2C01232F7C421000F65FC9 /* CSSCounterStyle.h in Headers */,
 				4CB808852964AF9A00BC59FE /* CSSCounterStyleDescriptors.h in Headers */,
@@ -47386,7 +47438,11 @@
 				7C9ACAC21F3CF1AF00F3AA09 /* JSCryptoRsaKeyAlgorithm.h in Headers */,
 				71B28427203CEC4C0036AA5D /* JSCSSAnimation.h in Headers */,
 				3198480C1A1E6CE800A13318 /* JSCSSAnimationEvent.h in Headers */,
+				4A57BCCDD2CACCC7AA4C26D6 /* JSCSSApplyBlockRule.h in Headers */,
+				AF162E5BAE9F60B1C778B068 /* JSCSSApplyStatementRule.h in Headers */,
 				930AAC9F250ED4090013DA9F /* JSCSSConditionRule.h in Headers */,
+				59673F2236C90D2D835F88E1 /* JSCSSContentsBlockRule.h in Headers */,
+				EF0F6BC24AA6CAD7985080D7 /* JSCSSContentsStatementRule.h in Headers */,
 				BC46C1FD0C0DDC8F0020CFC3 /* JSCSSFontFaceRule.h in Headers */,
 				E49F85CE2E66CA84001C5E06 /* JSCSSFunctionDeclarations.h in Headers */,
 				E49F85CD2E66CA84001C5E06 /* JSCSSFunctionDescriptors.h in Headers */,

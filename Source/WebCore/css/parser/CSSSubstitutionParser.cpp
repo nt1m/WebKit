@@ -330,10 +330,10 @@ bool isValidEnvReference(CSSParserTokenRange range, const CSSParserContext& pars
 // An argument may not begin with <dashed-ident> <colon>, which is reserved for named arguments.
 // A brace block starts with a brace rather than the ident, so wrapping the value in {} allows it.
 // https://github.com/w3c/csswg-drafts/issues/11749
-NODELETE static bool startsWithReservedNamedArgument(CSSParserTokenRange range)
+bool CSSSubstitutionParser::startsWithReservedNamedArgument(CSSParserTokenRange range)
 {
     range.consumeWhitespace();
-    if (!CSSSubstitutionParser::isValidCustomPropertyName(range.peek()))
+    if (!isValidCustomPropertyName(range.peek()))
         return false;
     range.consumeIncludingWhitespace();
     return range.peek().type() == ColonToken;
@@ -341,18 +341,33 @@ NODELETE static bool startsWithReservedNamedArgument(CSSParserTokenRange range)
 
 bool isValidDashedFunction(CSSParserTokenRange range, const CSSParserContext& parserContext)
 {
-    // <dashed-function> --*( <declaration-value>#? )
+    // FIXME: Allow empty arguments, like @apply. https://github.com/w3c/csswg-drafts/issues/14370
+    return !!CSSSubstitutionParser::consumeDashedFunctionArguments(range, parserContext, CSSSubstitutionParser::AllowEmptyArguments::No);
+}
+
+// <dashed-function> = --*( [ <declaration-value>? ]#? ,? )
+// "Each <declaration-value> has leading/trailing whitespace trimmed from it. If the final argument is empty, it's dropped."
+// https://drafts.csswg.org/css-mixins/#typedef-dashed-function
+std::optional<Vector<CSSParserTokenRange>> CSSSubstitutionParser::consumeDashedFunctionArguments(CSSParserTokenRange range, const CSSParserContext& parserContext, AllowEmptyArguments allowEmptyArguments)
+{
     range.consumeWhitespace();
 
-    unsigned index = 0;
-    while (auto argumentRange = CSSPropertyParserHelpers::consumeArgument(range, index)) {
+    Vector<CSSParserTokenRange> arguments;
+    for (unsigned index = 0; auto argumentRange = CSSPropertyParserHelpers::consumeArgument(range, index); ++index) {
         if (startsWithReservedNamedArgument(*argumentRange))
-            return false;
-        if (!isValidDeclarationValueArgument(*argumentRange, parserContext, /* allowEmpty */ false))
-            return false;
-        ++index;
+            return { };
+        if (!isValidDeclarationValueArgument(*argumentRange, parserContext, allowEmptyArguments == AllowEmptyArguments::Yes))
+            return { };
+        auto argument = CSSPropertyParserHelpers::unwrapArgumentBraces(*argumentRange);
+        argument.consumeWhitespace();
+        argument.trimTrailingWhitespace();
+        arguments.append(argument);
     }
-    return true;
+
+    if (!arguments.isEmpty() && arguments.last().atEnd())
+        arguments.removeLast();
+
+    return arguments;
 }
 
 // https://drafts.csswg.org/css-values-5/#funcdef-attr

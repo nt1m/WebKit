@@ -32,4 +32,5 @@ typedef USVString CSSOMString;
 ] interface CSSMixinRule : CSSGroupingRule {
   readonly attribute CSSOMString name;
   sequence<FunctionParameter> getParameters();
+  readonly attribute boolean contents;
 };

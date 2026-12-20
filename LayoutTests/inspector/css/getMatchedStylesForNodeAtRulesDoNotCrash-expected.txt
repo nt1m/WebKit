@@ -5,50 +5,78 @@ Tests that CSS.getMatchedStyleForNode does not crash when reparsing stylesheets 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Import
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-import".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.FontFace
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-font-face".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.FontFeatureValues
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-font-feature-values".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.FontPaletteValues
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-font-palette-values".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Keyframes
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-keyframes".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.CounterStyle
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-counter-style".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.ViewTransition
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-view-transition".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.PositionTry
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-position-try".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Layer
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-layer".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
 -- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Mixin
 PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-mixin".
+PASS: Style text should be "color: green;".
+PASS: Did not crash while building matched styles for the stylesheet.
+
+-- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Apply
+PASS: Should have 1 authored rule.
+PASS: Selector text should be "#target-apply".
+PASS: Style text should be "color: green;".
+PASS: Did not crash while building matched styles for the stylesheet.
+
+-- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.ApplyWithComments
+PASS: Should have 1 authored rule.
+PASS: Selector text should be "#target-apply-comments".
+PASS: Style text should be "color: green;".
+PASS: Did not crash while building matched styles for the stylesheet.
+
+-- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Contents
+PASS: Should have 1 authored rule.
+PASS: Selector text should be "#target-contents".
+PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 

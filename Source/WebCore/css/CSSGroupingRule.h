@@ -49,7 +49,7 @@ protected:
     void reattach(StyleRuleBase&) override;
     void appendCSSTextForItems(StringBuilder&) const;
     void appendCSSTextWithReplacementURLsForItems(StringBuilder&, const CSS::SerializationContext&) const;
-    // Like CSSFunctionRule. The spec algorithms for @mixin and later rules give empty blocks two spaces.
+    // Like CSSFunctionRule. The spec algorithms for @mixin, @apply and @contents give empty blocks two spaces.
     void appendSingleLineCSSTextForItems(StringBuilder&) const;
     RefPtr<StyleRuleWithNesting> prepareChildStyleRuleForNesting(StyleRule&) override;
 

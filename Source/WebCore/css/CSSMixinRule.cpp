@@ -54,6 +54,12 @@ Vector<FunctionParameter> CSSMixinRule::getParameters() const
     return functionParametersForBindings(styleRuleMixin().parameters());
 }
 
+// Any mixin can be passed a contents block since https://github.com/w3c/csswg-drafts/issues/12946.
+bool CSSMixinRule::contents() const
+{
+    return true;
+}
+
 // https://drafts.csswg.org/css-mixins/#serialize-a-cssmixinrule
 String CSSMixinRule::cssText() const
 {

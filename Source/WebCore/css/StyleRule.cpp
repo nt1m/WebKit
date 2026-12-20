@@ -22,7 +22,11 @@
 #include "config.h"
 #include "StyleRule.h"
 
+#include "CSSApplyBlockRule.h"
+#include "CSSApplyStatementRule.h"
 #include "CSSContainerRule.h"
+#include "CSSContentsBlockRule.h"
+#include "CSSContentsStatementRule.h"
 #include "CSSCounterStyleRule.h"
 #include "CSSEnvironmentMapRule.h"
 #include "CSSFontFaceRule.h"
@@ -63,10 +67,10 @@
 namespace WebCore {
 
 struct SameSizeAsStyleRuleBase : public WTF::RefCountedBase {
-    unsigned bitfields : 5;
+    unsigned bitfields : 7;
 };
 
-static_assert(std::to_underlying(StyleRuleType::Mixin) < (1 << 5), "StyleRuleType should fit in StyleRuleBase::m_type");
+static_assert(std::to_underlying(StyleRuleType::HighestEnumValue) < (1 << 6), "StyleRuleType should fit in StyleRuleBase::m_type");
 
 #if !PLATFORM(WIN)
 static_assert(sizeof(StyleRuleBase) == sizeof(SameSizeAsStyleRuleBase), "StyleRuleBase should stay small");
@@ -207,6 +211,16 @@ Ref<CSSRule> StyleRuleBase::createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRu
         },
         [&](StyleRuleMixin& rule) -> Ref<CSSRule> {
             return CSSMixinRule::create(rule, parentSheet);
+        },
+        [&](StyleRuleApply& rule) -> Ref<CSSRule> {
+            if (rule.hasContentsBlock())
+                return CSSApplyBlockRule::create(rule, parentSheet);
+            return CSSApplyStatementRule::create(rule, parentSheet);
+        },
+        [&](StyleRuleContents& rule) -> Ref<CSSRule> {
+            if (rule.hasFallbackBlock())
+                return CSSContentsBlockRule::create(rule, parentSheet);
+            return CSSContentsStatementRule::create(rule, parentSheet);
         },
 #if ENABLE(SPATIAL_PORTAL)
         [&](StyleRuleEnvironmentMap& rule) -> Ref<CSSRule> {

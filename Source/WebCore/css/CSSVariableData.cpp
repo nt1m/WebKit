@@ -61,6 +61,24 @@ bool CSSVariableData::operator==(const CSSVariableData& other) const
     return tokens() == other.tokens();
 }
 
+Ref<CSSVariableData> CSSVariableData::createClosingOpenBlocks(const CSSParserTokenRange& range, const CSSParserContext& context)
+{
+    Vector<CSSParserTokenType, 4> blockEnds;
+    for (auto& token : range.span()) {
+        if (token.getBlockType() == CSSParserToken::BlockStart)
+            blockEnds.append(token.type() == LeftBracketToken ? RightBracketToken : token.type() == LeftBraceToken ? RightBraceToken : RightParenthesisToken);
+        else if (token.getBlockType() == CSSParserToken::BlockEnd && !blockEnds.isEmpty())
+            blockEnds.removeLast();
+    }
+    if (blockEnds.isEmpty())
+        return create(range, context);
+
+    Vector<CSSParserToken> tokens { range.span() };
+    while (!blockEnds.isEmpty())
+        tokens.append(CSSParserToken(blockEnds.takeLast(), CSSParserToken::BlockEnd));
+    return create(CSSParserTokenRange { tokens }, context);
+}
+
 CSSVariableData::CSSVariableData(const CSSParserTokenRange& range, const CSSParserContext& context)
     : CSSVariableData(range, Style::IsAttrTainted::No, context)
 {

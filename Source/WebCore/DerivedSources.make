@@ -1047,8 +1047,12 @@ JS_BINDING_IDLS := \
     $(WebCore)/crypto/parameters/RsaKeyGenParams.idl \
     $(WebCore)/crypto/parameters/RsaOaepParams.idl \
     $(WebCore)/crypto/parameters/RsaPssParams.idl \
+    $(WebCore)/css/CSSApplyBlockRule.idl \
+    $(WebCore)/css/CSSApplyStatementRule.idl \
     $(WebCore)/css/CSSConditionRule.idl \
     $(WebCore)/css/CSSContainerRule.idl \
+    $(WebCore)/css/CSSContentsBlockRule.idl \
+    $(WebCore)/css/CSSContentsStatementRule.idl \
     $(WebCore)/css/CSSCounterStyleRule.idl \
     $(WebCore)/css/CSSEnvironmentMapRule.idl \
     $(WebCore)/css/CSSFontFaceDescriptors.idl \

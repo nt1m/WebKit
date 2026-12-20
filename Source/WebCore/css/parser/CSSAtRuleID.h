@@ -67,6 +67,8 @@ enum CSSAtRuleID : uint8_t {
     CSSAtRuleFunction,
     CSSAtRuleEnvironmentMap,
     CSSAtRuleMixin,
+    CSSAtRuleApply,
+    CSSAtRuleContents,
 };
 
 CSSAtRuleID cssAtRuleID(StringView name);

@@ -52,6 +52,11 @@ public:
     static RefPtr<const Style::CustomProperty> parseInitialValueForUniversalSyntax(const AtomString&, CSSParserTokenRange);
 
     NODELETE static bool isValidCustomPropertyName(const CSSParserToken&);
+    NODELETE static bool startsWithReservedNamedArgument(CSSParserTokenRange);
+
+    // The arguments of a <dashed-function>, trimmed and with the braces of {}-wrapped ones removed.
+    enum class AllowEmptyArguments : bool { No, Yes };
+    static std::optional<Vector<CSSParserTokenRange>> consumeDashedFunctionArguments(CSSParserTokenRange, const CSSParserContext&, AllowEmptyArguments);
     // Consumes the <integer [0,∞]>* indices of an env() reference. Returns std::nullopt if one is invalid.
     static std::optional<Vector<unsigned, 2>> consumeEnvVariableIndices(CSSParserTokenRange&);
 };

@@ -30,6 +30,7 @@ function test()
                 let authoredRules = domNodeStyles.matchedRules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author);
                 InspectorTest.expectEqual(authoredRules.length, 1, "Should have 1 authored rule.");
                 InspectorTest.expectEqual(authoredRules[0]?.selectorText, selector, `Selector text should be "${selector}".`);
+                InspectorTest.expectEqual(authoredRules[0]?.style.text.trim(), "color: green;", `Style text should be "color: green;".`);
 
                 InspectorTest.pass("Did not crash while building matched styles for the stylesheet.");
             },
@@ -94,6 +95,24 @@ function test()
         name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Mixin",
         description: "Reparsing a stylesheet containing a @mixin rule should not crash the web process.",
         selector: "#target-mixin",
+    });
+
+    addTestCase({
+        name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Apply",
+        description: "Reparsing a stylesheet containing @apply rules between declarations should not crash the web process.",
+        selector: "#target-apply",
+    });
+
+    addTestCase({
+        name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.ApplyWithComments",
+        description: "Reparsing a stylesheet containing @apply rules with comments in them should not crash the web process.",
+        selector: "#target-apply-comments",
+    });
+
+    addTestCase({
+        name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Contents",
+        description: "Reparsing a stylesheet containing @contents rules with comments in them should not crash the web process.",
+        selector: "#target-contents",
     });
 
     suite.runTestCasesAndFinish();
@@ -225,5 +244,49 @@ function test()
         }
     </style>
     <div id="target-mixin"></div>
+
+    <style>
+        .unmatched-apply {
+            color: red;
+            @apply --testMixin;
+            color: red;
+            @apply --testMixin {
+                color: red;
+            }
+            color: red;
+        }
+
+        #target-apply {
+            color: green;
+        }
+    </style>
+    <div id="target-apply"></div>
+
+    <style>
+        .unmatched-apply-comments {
+            /* color: red; */
+            @apply --testMixin(/* color: red; */ red);
+            @apply --testMixin /* color: red; */;
+            @apply /* color: red; */ --testMixin { /* color: red; */ color: red; }
+        }
+
+        #target-apply-comments {
+            color: green;
+        }
+    </style>
+    <div id="target-apply-comments"></div>
+
+    <style>
+        @mixin --testContentsMixin {
+            color: red;
+            @contents /* color: red; */;
+            @contents { /* color: red; */ color: red; }
+        }
+
+        #target-contents {
+            color: green;
+        }
+    </style>
+    <div id="target-contents"></div>
 </body>
 </html>

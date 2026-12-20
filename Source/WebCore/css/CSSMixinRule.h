@@ -38,6 +38,7 @@ public:
 
     String name() const;
     Vector<FunctionParameter> getParameters() const;
+    bool contents() const;
 
     String cssText() const final;
 

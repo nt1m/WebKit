@@ -462,6 +462,10 @@ RefPtr<StyleRuleBase> CSSParser::consumeAtRule(CSSParserTokenRange& range, Allow
             return consumeNamespaceRule(prelude);
         if (allowedRules <= AllowedRules::RegularRules && id == CSSAtRuleLayer)
             return consumeLayerRule(prelude, { });
+        if (allowedRules <= AllowedRules::RegularRules && id == CSSAtRuleApply)
+            return consumeApplyRule(prelude, { });
+        if (allowedRules <= AllowedRules::RegularRules && id == CSSAtRuleContents)
+            return consumeContentsRule(prelude, { });
         return nullptr; // Parse error, unrecognised at-rule without block
     }
 
@@ -529,6 +533,10 @@ RefPtr<StyleRuleBase> CSSParser::consumeAtRule(CSSParserTokenRange& range, Allow
         return consumeFunctionRule(prelude, block);
     case CSSAtRuleMixin:
         return consumeMixinRule(prelude, block);
+    case CSSAtRuleApply:
+        return consumeApplyRule(prelude, block);
+    case CSSAtRuleContents:
+        return consumeContentsRule(prelude, block);
 #if ENABLE(SPATIAL_PORTAL)
     case CSSAtRuleEnvironmentMap:
         return consumeEnvironmentMapRule(prelude, block);
@@ -1317,6 +1325,29 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
     return StyleRuleFunction::create(name, WTF::move(*parameters), WTF::move(returnType), WTF::move(functionBody));
 }
 
+// The prelude of @mixin and @apply: a <dashed-ident>, or a <function-token> with a dashed name and the contents of the function.
+struct DashedNamePrelude {
+    AtomString name;
+    std::optional<CSSParserTokenRange> functionContents;
+};
+
+static std::optional<DashedNamePrelude> consumeDashedNamePrelude(CSSParserTokenRange& prelude)
+{
+    auto& nameToken = prelude.peek();
+    if (nameToken.type() != FunctionToken && nameToken.type() != IdentToken)
+        return { };
+
+    auto name = nameToken.value().toAtomString();
+    if (!isCustomPropertyName(name))
+        return { };
+
+    if (nameToken.type() == IdentToken) {
+        prelude.consumeIncludingWhitespace();
+        return DashedNamePrelude { WTF::move(name), std::nullopt };
+    }
+    return DashedNamePrelude { WTF::move(name), CSSPropertyParserHelpers::consumeFunction(prelude) };
+}
+
 RefPtr<StyleRuleMixin> CSSParser::consumeMixinRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
 {
     if (!m_context.cssMixinsEnabled)
@@ -1331,26 +1362,17 @@ RefPtr<StyleRuleMixin> CSSParser::consumeMixinRule(CSSParserTokenRange prelude, 
 
     auto preludeCopy = prelude;
 
-    auto& nameToken = prelude.peek();
-    if (nameToken.type() != FunctionToken && nameToken.type() != IdentToken)
-        return nullptr;
-
-    auto name = nameToken.value().toAtomString();
-    if (!isCustomPropertyName(name))
+    auto namePrelude = consumeDashedNamePrelude(prelude);
+    if (!namePrelude || !prelude.atEnd())
         return nullptr;
 
     Vector<StyleRuleMixin::Parameter> parameters;
-    if (nameToken.type() == FunctionToken) {
-        auto parametersRange = CSSPropertyParserHelpers::consumeFunction(prelude);
-        auto consumedParameters = consumeFunctionParameters(parametersRange, m_context);
+    if (namePrelude->functionContents) {
+        auto consumedParameters = consumeFunctionParameters(*namePrelude->functionContents, m_context);
         if (!consumedParameters)
             return nullptr;
         parameters = WTF::move(*consumedParameters);
-    } else
-        prelude.consumeIncludingWhitespace();
-
-    if (!prelude.atEnd())
-        return nullptr;
+    }
 
     // "If the mixin parameters contain the same <custom-property-name> more than once, then the @mixin rule is invalid."
     for (auto& parameter : parameters) {
@@ -1372,7 +1394,92 @@ RefPtr<StyleRuleMixin> CSSParser::consumeMixinRule(CSSParserTokenRange prelude, 
     if (RefPtr observerWrapper = m_observerWrapper)
         observerWrapper->observer().endRuleBody(observerWrapper->endOffset(block));
 
-    return StyleRuleMixin::create(name, WTF::move(parameters), WTF::move(mixinBody));
+    return StyleRuleMixin::create(namePrelude->name, WTF::move(parameters), WTF::move(mixinBody));
+}
+
+// The { <declaration-list> } block of @apply and @contents, which is treated as a nested declarations rule.
+Vector<Ref<StyleRuleBase>> CSSParser::consumeNestedDeclarationsBlock(CSSParserTokenRange block)
+{
+    auto declarations = consumeDeclarationListInNewNestingContext(block, StyleRuleType::Style);
+    if (declarations.isEmpty())
+        return { };
+    return { StyleRuleNestedDeclarations::create(createStyleProperties(declarations, m_context.mode)) };
+}
+
+RefPtr<StyleRuleApply> CSSParser::consumeApplyRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block)
+{
+    if (!m_context.cssMixinsEnabled)
+        return nullptr;
+
+    // https://drafts.csswg.org/css-mixins/#apply-rule
+    // <@apply> = @apply [ <dashed-ident> | <dashed-function> ] [ { <declaration-list> } ]?;
+
+    // "The @apply rule is only valid in the body of a style rule or nested group rule."
+    if (!hasStyleRuleAncestor())
+        return nullptr;
+
+    auto preludeCopy = prelude;
+
+    auto namePrelude = consumeDashedNamePrelude(prelude);
+    if (!namePrelude || !prelude.atEnd())
+        return nullptr;
+
+    FixedVector<Ref<CSSVariableData>> arguments;
+    if (namePrelude->functionContents) {
+        auto argumentRanges = CSSSubstitutionParser::consumeDashedFunctionArguments(*namePrelude->functionContents, m_context, CSSSubstitutionParser::AllowEmptyArguments::Yes);
+        if (!argumentRanges)
+            return nullptr;
+        arguments = FixedVector<Ref<CSSVariableData>>::map(*argumentRanges, [&](auto& argumentRange) {
+            // Only the last argument can have blocks left open by the end of the stylesheet.
+            if (&argumentRange == &argumentRanges->last())
+                return CSSVariableData::createClosingOpenBlocks(argumentRange, m_context);
+            return CSSVariableData::create(argumentRange, m_context);
+        });
+    }
+
+    if (RefPtr observerWrapper = m_observerWrapper) {
+        auto endOffset = observerWrapper->endOffset(preludeCopy);
+        observerWrapper->observer().startRuleHeader(block ? StyleRuleType::ApplyBlock : StyleRuleType::ApplyStatement, observerWrapper->startOffset(preludeCopy));
+        observerWrapper->observer().endRuleHeader(endOffset);
+        if (!block) {
+            observerWrapper->observer().startRuleBody(endOffset);
+            observerWrapper->observer().endRuleBody(endOffset);
+        }
+    }
+
+    if (!block)
+        return StyleRuleApply::createStatement(namePrelude->name, WTF::move(arguments));
+    return StyleRuleApply::createBlock(namePrelude->name, WTF::move(arguments), consumeNestedDeclarationsBlock(*block));
+}
+
+RefPtr<StyleRuleContents> CSSParser::consumeContentsRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block)
+{
+    if (!m_context.cssMixinsEnabled)
+        return nullptr;
+
+    // https://drafts.csswg.org/css-mixins/#contents-rule
+    // <@contents> = @contents [ { <declaration-list> } ]?
+
+    // "Outside of a mixin body, the @contents rule is invalid and ignored."
+    if (!isInMixinBody())
+        return nullptr;
+
+    if (!prelude.atEnd())
+        return nullptr;
+
+    if (RefPtr observerWrapper = m_observerWrapper) {
+        auto endOffset = observerWrapper->endOffset(prelude);
+        observerWrapper->observer().startRuleHeader(block ? StyleRuleType::ContentsBlock : StyleRuleType::ContentsStatement, observerWrapper->startOffset(prelude));
+        observerWrapper->observer().endRuleHeader(endOffset);
+        if (!block) {
+            observerWrapper->observer().startRuleBody(endOffset);
+            observerWrapper->observer().endRuleBody(endOffset);
+        }
+    }
+
+    if (!block)
+        return StyleRuleContents::createStatement();
+    return StyleRuleContents::createBlock(consumeNestedDeclarationsBlock(*block));
 }
 
 RefPtr<StyleRuleScope> CSSParser::consumeScopeRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
@@ -1803,6 +1910,7 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
 
             // https://drafts.csswg.org/css-syntax/#typedef-declaration-list
             // For declaration list, we consume invalid tokens until next recovery point.
+            // FIXME: "Consume a block's contents" consumes this as a qualified rule, which keeps the declarations that follow it.
             range = initialRange;
             consumeUntilSemicolon();
             return false;
@@ -1841,15 +1949,19 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
             break;
         }
         case AtKeywordToken: {
+            // The comments before the at-rule are in this block, and the ones in the at-rule are not.
+            if (useObserver)
+                observerWrapper->yieldCommentsBefore(range);
             if (blockAllowedRules.contains(BlockAllowedRule::AtRules)) {
                 auto allowedRules = ruleType == StyleRuleType::Function ? AllowedRules::ConditionalGroupRules : AllowedRules::RegularRules;
                 RefPtr rule = consumeAtRule(range, allowedRules);
+                if (useObserver)
+                    observerWrapper->skipCommentsBefore(range, true);
                 if (!rule)
                     break;
                 auto lastAncestor = lastAncestorRuleType();
                 ASSERT(lastAncestor);
-                // Style rule only support nested group rule.
-                if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isNestedGroupRule())
+                if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isAllowedInStyleRuleBody())
                     break;
                 storeDeclarations();
                 topContext().m_parsedRules.append(rule.releaseNonNull());
@@ -1857,6 +1969,8 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
                 // Rule will be ignored, but consuming the tokens is necessary.
                 RefPtr rule = consumeAtRule(range, AllowedRules::NoRules);
                 ASSERT_UNUSED(rule, !rule);
+                if (useObserver)
+                    observerWrapper->skipCommentsBefore(range, true);
             }
             break;
         }

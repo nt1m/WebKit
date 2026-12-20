@@ -49,8 +49,59 @@ private:
     const Vector<Parameter> m_parameters;
 };
 
+// https://drafts.csswg.org/css-mixins/#apply-rule
+class StyleRuleApply final : public StyleRuleGroup {
+public:
+    NODELETE static Ref<StyleRuleApply> createStatement(const AtomString& name, FixedVector<Ref<CSSVariableData>>&& arguments);
+    NODELETE static Ref<StyleRuleApply> createBlock(const AtomString& name, FixedVector<Ref<CSSVariableData>>&& arguments, Vector<Ref<StyleRuleBase>>&& contentsBlock);
+
+    Ref<StyleRuleApply> copy() const { return adoptRef(*new StyleRuleApply(*this)); }
+
+    AtomString name() const { return m_name; }
+    const FixedVector<Ref<CSSVariableData>>& arguments() const LIFETIME_BOUND { return m_arguments; }
+
+    // The child rules are the contents block.
+    bool hasContentsBlock() const { return type() == StyleRuleType::ApplyBlock; }
+
+private:
+    StyleRuleApply(StyleRuleType, const AtomString& name, FixedVector<Ref<CSSVariableData>>&&, Vector<Ref<StyleRuleBase>>&&);
+    StyleRuleApply(const StyleRuleApply&);
+
+    const AtomString m_name;
+    const FixedVector<Ref<CSSVariableData>> m_arguments;
+};
+
+// https://drafts.csswg.org/css-mixins/#contents-rule
+class StyleRuleContents final : public StyleRuleGroup {
+public:
+    NODELETE static Ref<StyleRuleContents> createStatement();
+    NODELETE static Ref<StyleRuleContents> createBlock(Vector<Ref<StyleRuleBase>>&& fallbackBlock);
+
+    Ref<StyleRuleContents> copy() const { return adoptRef(*new StyleRuleContents(*this)); }
+
+    // The child rules are the fallback block.
+    bool hasFallbackBlock() const { return type() == StyleRuleType::ContentsBlock; }
+
+private:
+    StyleRuleContents(StyleRuleType, Vector<Ref<StyleRuleBase>>&&);
+    StyleRuleContents(const StyleRuleContents&);
+};
+
+// The CSSOM of @apply, shared by CSSApplyStatementRule and CSSApplyBlockRule.
+String applyRuleNameForBindings(const StyleRuleApply&);
+Vector<String> applyRuleArgumentsForBindings(const StyleRuleApply&);
+void serializeApplyRulePrelude(StringBuilder&, const StyleRuleApply&);
+
 }
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleMixin)
     static bool isType(const WebCore::StyleRuleBase& rule) { return rule.type() == WebCore::StyleRuleType::Mixin; }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleApply)
+    static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isApplyRule(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleContents)
+    static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isContentsRule(); }
 SPECIALIZE_TYPE_TRAITS_END()

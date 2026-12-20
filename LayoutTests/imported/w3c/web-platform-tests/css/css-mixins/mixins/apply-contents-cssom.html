@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<title>CSS Mixins: CSSOM for @apply and @contents</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#the-apply-block-interface">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#the-apply-statement-interface">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#the-contents-block-interface">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#the-contents-statement-interface">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14370">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function parseRules(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return sheet.cssRules;
+  }
+
+  test(() => {
+    const rule = parseRules('div { @apply --m(red, var(--x)); }')[0].cssRules[0];
+    assert_true(rule instanceof CSSApplyStatementRule);
+    assert_equals(rule.name, '--m');
+    assert_array_equals(rule.getArguments(), ['red', 'var(--x)']);
+    assert_equals(rule.cssText, '@apply --m(red, var(--x));');
+  }, 'CSSApplyStatementRule');
+
+  test(() => {
+    const rule = parseRules('div { @apply --m({a, b}) { color: green; } }')[0].cssRules[0];
+    assert_true(rule instanceof CSSApplyBlockRule);
+    assert_equals(rule.name, '--m');
+    assert_array_equals(rule.getArguments(), ['a, b']);
+    assert_equals(rule.cssRules.length, 1);
+    assert_true(rule.cssRules[0] instanceof CSSNestedDeclarations);
+    assert_equals(rule.cssText, '@apply --m({ a, b }) { color: green; }');
+  }, 'CSSApplyBlockRule');
+
+  for (const [args, expected, serialization] of [
+    ['()', [], '@apply --m;'],
+    ['( )', [], '@apply --m;'],
+    ['(a,)', ['a'], '@apply --m(a);'],
+    ['(,)', [''], '@apply --m(,);'],
+    ['(a,,)', ['a', ''], '@apply --m(a, ,);'],
+    ['(a,,b)', ['a', '', 'b'], '@apply --m(a, , b);'],
+    ['( a , b )', ['a', 'b'], '@apply --m(a, b);'],
+  ]) {
+    test(() => {
+      const rule = parseRules(`div { @apply --m${args}; }`)[0].cssRules[0];
+      assert_array_equals(rule.getArguments(), expected);
+      assert_equals(rule.cssText, serialization);
+      const reparsed = parseRules(`div { ${rule.cssText} }`)[0].cssRules[0];
+      assert_array_equals(reparsed.getArguments(), expected);
+    }, `@apply arguments ${args}`);
+  }
+
+  test(() => {
+    const rules = parseRules('div { @apply --m(--x: red); @apply --m({--x: red}); }')[0].cssRules;
+    assert_equals(rules.length, 1);
+    assert_array_equals(rules[0].getArguments(), ['--x: red']);
+    assert_equals(rules[0].cssText, '@apply --m({ --x: red });');
+  }, 'An @apply argument starting with a dashed ident and a colon is only valid in braces');
+
+  test(() => {
+    const rule = parseRules('div { @apply --m { @media (width) { color: red; } color: green; } }')[0].cssRules[0];
+    assert_equals(rule.cssRules.length, 1);
+    assert_equals(rule.cssRules[0].cssText, 'color: green;');
+  }, 'At-rules are invalid in the contents block of @apply');
+
+  test(() => {
+    const rule = parseRules('div { @apply --m { & { color: red; } } }')[0].cssRules[0];
+    assert_equals(rule.cssRules.length, 0);
+  }, 'Style rules are invalid in the contents block of @apply');
+
+  test(() => {
+    const rule = parseRules('div { @apply --m { & { color: red; } color: green; } }')[0].cssRules[0];
+    assert_equals(rule.cssRules.length, 1);
+    assert_equals(rule.cssRules[0].cssText, 'color: green;');
+  }, 'A style rule in the contents block of @apply does not invalidate the declarations after it');
+
+  test(() => {
+    const rule = parseRules('div { @apply --m { } }')[0].cssRules[0];
+    assert_equals(rule.insertRule('color: green'), 0);
+    assert_throws_dom('HierarchyRequestError', () => rule.insertRule('& { color: red; }'));
+  }, 'Only declarations can be inserted into the contents block of @apply');
+
+  test(() => {
+    const mixin = parseRules('@mixin --m { @contents; @contents { color: green; } }')[0];
+    assert_true(mixin.cssRules[0] instanceof CSSContentsStatementRule);
+    assert_equals(mixin.cssRules[0].cssText, '@contents;');
+    assert_true(mixin.cssRules[1] instanceof CSSContentsBlockRule);
+    assert_equals(mixin.cssRules[1].cssText, '@contents { color: green; }');
+  }, 'CSSContentsStatementRule and CSSContentsBlockRule');
+
+  test(() => {
+    const rules = parseRules('div { @contents; @contents { color: red; } }');
+    assert_equals(rules[0].cssRules.length, 0);
+  }, '@contents is invalid outside of a mixin body');
+
+  test(() => {
+    const mixin = parseRules('@mixin --m { color: green; }')[0];
+    assert_true(mixin.contents);
+  }, 'Any mixin accepts a contents block');
+
+  for (const [description, ruleText] of [
+    ['a style rule', 'div { }'],
+    ['a nested style rule', 'div { & { } }'],
+    ['a nested group rule', 'div { @media (width) { } }'],
+    ['a mixin', '@mixin --other { }'],
+    ['a nested group rule in a mixin', '@mixin --other { @media (width) { } }'],
+  ]) {
+    test(() => {
+      let rule = parseRules(ruleText)[0];
+      while (rule.cssRules.length)
+        rule = rule.cssRules[0];
+      assert_equals(rule.insertRule('@apply --m(a);'), 0);
+      assert_true(rule.cssRules[0] instanceof CSSApplyStatementRule);
+      assert_equals(rule.insertRule('@apply --m { color: green; }', 1), 1);
+      assert_true(rule.cssRules[1] instanceof CSSApplyBlockRule);
+    }, `@apply can be inserted into ${description}`);
+  }
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    assert_throws_dom('SyntaxError', () => sheet.insertRule('@apply --m;'));
+    sheet.replaceSync('@media (width) { }');
+    assert_throws_dom('SyntaxError', () => sheet.cssRules[0].insertRule('@apply --m;'));
+  }, '@apply cannot be inserted outside of a style rule');
+
+  test(() => {
+    const mixin = parseRules('@mixin --m { @media (width) { } }')[0];
+    assert_equals(mixin.insertRule('@contents;'), 0);
+    assert_true(mixin.cssRules[0] instanceof CSSContentsStatementRule);
+    assert_equals(mixin.insertRule('@contents { color: green; }', 1), 1);
+    assert_true(mixin.cssRules[1] instanceof CSSContentsBlockRule);
+    const mediaRule = mixin.cssRules[2];
+    assert_equals(mediaRule.insertRule('@contents;'), 0);
+    assert_true(mediaRule.cssRules[0] instanceof CSSContentsStatementRule);
+  }, '@contents can be inserted into a mixin body');
+
+  test(() => {
+    const rule = parseRules('div { & { } }')[0];
+    assert_throws_dom('SyntaxError', () => rule.insertRule('@contents;'));
+    assert_throws_dom('SyntaxError', () => rule.cssRules[0].insertRule('@contents;'));
+  }, '@contents cannot be inserted outside of a mixin body');
+
+  test(() => {
+    const rule = parseRules('@mixin --m { @contents { } }')[0].cssRules[0];
+    assert_equals(rule.insertRule('color: green'), 0);
+    assert_throws_dom('HierarchyRequestError', () => rule.insertRule('& { color: red; }'));
+    assert_throws_dom('HierarchyRequestError', () => rule.insertRule('@media (width) { }'));
+  }, 'Only declarations can be inserted into the fallback block of @contents');
+</script>

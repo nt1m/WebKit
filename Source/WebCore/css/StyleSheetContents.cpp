@@ -605,7 +605,9 @@ bool StyleSheetContents::traverseSubresources(NOESCAPE const Function<bool(const
             [](const StyleRulePositionTry&) { return false; },
             [](const StyleRuleFunction&) { return false; },
             [](const StyleRuleFunctionDeclarations&) { return false; },
-            [](const StyleRuleMixin&) { return false; }
+            [](const StyleRuleMixin&) { return false; },
+            [](const StyleRuleApply&) { return false; },
+            [](const StyleRuleContents&) { return false; }
         );
     });
 }
@@ -683,7 +685,9 @@ bool StyleSheetContents::mayDependOnBaseURL() const
             [](const StyleRulePositionTry&) { return false; },
             [](const StyleRuleFunction&) { return false; },
             [](const StyleRuleFunctionDeclarations&) { return false; },
-            [](const StyleRuleMixin&) { return false; }
+            [](const StyleRuleMixin&) { return false; },
+            [](const StyleRuleApply&) { return false; },
+            [](const StyleRuleContents&) { return false; }
         );
     });
 }

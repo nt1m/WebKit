@@ -289,6 +289,8 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsAtRuleFuncti
         return m_parser.context().propertySettings.cssFunctionAtRuleEnabled ? Supported : Unsupported;
 
     case CSSAtRuleMixin:
+    case CSSAtRuleApply:
+    case CSSAtRuleContents:
         return m_parser.context().cssMixinsEnabled ? Supported : Unsupported;
 
     case CSSAtRuleEnvironmentMap:

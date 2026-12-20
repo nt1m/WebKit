@@ -72,7 +72,7 @@ public:
     bool isStyleRuleWithNesting() const { return type() == StyleRuleType::StyleWithNesting; }
     bool isNestedDeclarationsRule() const { return type() == StyleRuleType::NestedDeclarations; }
     // The rules with a block of child rules, which are StyleRuleGroups.
-    bool isGroupRule() const { return type() == StyleRuleType::Media || type() == StyleRuleType::Supports || type() == StyleRuleType::LayerBlock || type() == StyleRuleType::Container || type() == StyleRuleType::Scope || type() == StyleRuleType::StartingStyle || type() == StyleRuleType::Function || type() == StyleRuleType::Mixin; }
+    bool isGroupRule() const { return type() == StyleRuleType::Media || type() == StyleRuleType::Supports || type() == StyleRuleType::LayerBlock || type() == StyleRuleType::Container || type() == StyleRuleType::Scope || type() == StyleRuleType::StartingStyle || type() == StyleRuleType::Function || type() == StyleRuleType::Mixin || type() == StyleRuleType::ApplyBlock || type() == StyleRuleType::ContentsBlock; }
     bool isSupportsRule() const { return type() == StyleRuleType::Supports; }
     bool isImportRule() const { return type() == StyleRuleType::Import; }
     bool isLayerRule() const { return type() == StyleRuleType::LayerBlock || type() == StyleRuleType::LayerStatement; }
@@ -87,6 +87,9 @@ public:
     // The conditional and other group rules that can be nested in a style rule.
     // https://drafts.csswg.org/css-nesting/#nested-group-rules
     bool isNestedGroupRule() const { return type() == StyleRuleType::Media || type() == StyleRuleType::Supports || type() == StyleRuleType::LayerBlock || type() == StyleRuleType::Container || type() == StyleRuleType::Scope || type() == StyleRuleType::StartingStyle; }
+    bool isApplyRule() const { return type() == StyleRuleType::ApplyStatement || type() == StyleRuleType::ApplyBlock; }
+    bool isContentsRule() const { return type() == StyleRuleType::ContentsStatement || type() == StyleRuleType::ContentsBlock; }
+    bool isAllowedInStyleRuleBody() const { return isStyleRule() || isNestedGroupRule() || isApplyRule() || isContentsRule(); }
 
     Ref<StyleRuleBase> copy() const;
 
@@ -112,7 +115,7 @@ protected:
 private:
     Ref<CSSRule> createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRule* parentRule) const;
 
-    unsigned m_type : 5; // StyleRuleType
+    unsigned m_type : 6; // StyleRuleType
 
     // This is only needed to support getMatchedCSSRules.
     unsigned m_hasDocumentSecurityOrigin : 1;
