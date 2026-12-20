@@ -1,0 +1,10 @@
+
+PASS Declarations can be inserted into @mixin
+PASS A relative style rule can be inserted into @mixin
+PASS @layer foo; cannot be inserted into @mixin
+PASS @layer foo { } cannot be inserted into @mixin
+PASS @mixin --n { } cannot be inserted into @mixin
+PASS @layer cannot be inserted into a style rule in @mixin
+PASS @mixin is invalid in a style rule
+PASS @mixin is invalid in a mixin body
+

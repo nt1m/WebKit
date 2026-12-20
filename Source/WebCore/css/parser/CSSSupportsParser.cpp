@@ -288,6 +288,9 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsAtRuleFuncti
     case CSSAtRuleFunction:
         return m_parser.context().propertySettings.cssFunctionAtRuleEnabled ? Supported : Unsupported;
 
+    case CSSAtRuleMixin:
+        return m_parser.context().cssMixinsEnabled ? Supported : Unsupported;
+
     case CSSAtRuleEnvironmentMap:
 #if ENABLE(SPATIAL_PORTAL)
         return m_parser.context().propertySettings.spatialPortalEnabled ? Supported : Unsupported;

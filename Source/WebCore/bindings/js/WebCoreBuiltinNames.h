@@ -137,6 +137,7 @@ namespace WebCore {
     macro(CSSMathSum) \
     macro(CSSMathValue) \
     macro(CSSMatrixComponent) \
+    macro(CSSMixinRule) \
     macro(CSSNumericArray) \
     macro(CSSNumericValue) \
     macro(CSSOKLCH) \

@@ -1248,6 +1248,14 @@ CSSMeshGradientsEnabled:
   humanReadableDescription: "Enable support for CSS mesh gradients."
   defaultValue: false
 
+CSSMixinsEnabled:
+  type: bool
+  status: testable
+  category: css
+  humanReadableName: "CSS @mixin"
+  humanReadableDescription: "Enable CSS @mixin, @apply and @private rules"
+  defaultValue: false
+
 CSSModuleScriptsEnabled:
   type: bool
   status: stable

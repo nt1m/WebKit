@@ -59,8 +59,9 @@ enum class StyleRuleType : uint8_t {
     Function,
     FunctionDeclarations,
     EnvironmentMap,
+    Mixin,
 
-    HighestEnumValue = EnvironmentMap,
+    HighestEnumValue = Mixin,
 };
 
 static constexpr auto firstUnexposedStyleRuleType = StyleRuleType::ViewTransition;

@@ -266,6 +266,7 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
     case StyleRuleType::Margin:
     case StyleRuleType::Namespace:
     case StyleRuleType::FontFeatureValuesBlock:
+    case StyleRuleType::Mixin:
         return;
 
     case StyleRuleType::Charset:

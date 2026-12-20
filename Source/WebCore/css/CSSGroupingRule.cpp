@@ -74,6 +74,8 @@ ExceptionOr<unsigned> CSSGroupingRule::insertRule(const String& ruleString, unsi
         }
         if (m_groupRule->isScopeRule())
             return CSSParserEnum::NestedContextType::Scope;
+        if (m_groupRule->isMixinRule())
+            return CSSParserEnum::NestedContextType::Mixin;
         // Find the context in the ancestor chain.
         return nestedContext();
     }();
@@ -98,7 +100,7 @@ ExceptionOr<unsigned> CSSGroupingRule::insertRule(const String& ruleString, unsi
         return Exception { ExceptionCode::HierarchyRequestError };
     }
 
-    if (hasStyleRuleAncestor() && !newRule->isStyleRule() && !newRule->isGroupRule() && !newRule->isNestedDeclarationsRule())
+    if ((hasStyleRuleAncestor() || m_groupRule->isMixinRule()) && !newRule->isStyleRule() && !newRule->isNestedGroupRule() && !newRule->isNestedDeclarationsRule())
         return Exception { ExceptionCode::HierarchyRequestError };
 
     CSSStyleSheet::RuleMutationScope mutationScope(this);
@@ -148,6 +150,16 @@ void CSSGroupingRule::appendCSSTextForItems(StringBuilder& builder) const
     StringBuilder rules;
     cssTextForRules(rules);
     appendCSSTextForItemsInternal(builder, rules);
+}
+
+void CSSGroupingRule::appendSingleLineCSSTextForItems(StringBuilder& builder) const
+{
+    builder.append('{');
+    for (unsigned index = 0; index < length(); ++index) {
+        if (auto ruleText = protect(item(index))->cssText(); !ruleText.isEmpty())
+            builder.append(' ', ruleText);
+    }
+    builder.append(" }"_s);
 }
 
 void CSSGroupingRule::cssTextForRules(StringBuilder& rules) const

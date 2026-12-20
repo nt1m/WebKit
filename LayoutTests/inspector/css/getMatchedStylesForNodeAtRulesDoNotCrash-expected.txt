@@ -47,3 +47,8 @@ PASS: Should have 1 authored rule.
 PASS: Selector text should be "#target-layer".
 PASS: Did not crash while building matched styles for the stylesheet.
 
+-- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Mixin
+PASS: Should have 1 authored rule.
+PASS: Selector text should be "#target-mixin".
+PASS: Did not crash while building matched styles for the stylesheet.
+

@@ -112,6 +112,7 @@ struct CSSParserContext {
     bool cssFontPaletteMixFunctionEnabled : 1 { false };
     bool cssSymbolsFunctionEnabled : 1 { false };
     bool cssMeshGradientsEnabled : 1 { false };
+    bool cssMixinsEnabled : 1 { false };
     bool cssFreeformGradientsEnabled : 1 { false };
     bool viewportSegmentsAPIEnabled : 1 { false };
     bool cssSingleAxisScrollContainersEnabled : 1 { false };

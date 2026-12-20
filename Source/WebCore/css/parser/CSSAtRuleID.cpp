@@ -52,6 +52,7 @@ CSSAtRuleID cssAtRuleID(StringView name)
         { "keyframes"_s,             CSSAtRuleKeyframes },
         { "layer"_s,                 CSSAtRuleLayer },
         { "media"_s,                 CSSAtRuleMedia },
+        { "mixin"_s,                 CSSAtRuleMixin },
         { "namespace"_s,             CSSAtRuleNamespace },
         { "ornaments"_s,             CSSAtRuleOrnaments },
         { "page"_s,                  CSSAtRulePage },

@@ -20,10 +20,7 @@
         let ss = style1.sheet;
         assert_equals(ss.cssRules.length, 1);
         assert_equals(ss.cssRules[0].cssText,
-`@mixin --m1 {
-  color: green;
-  & { --foo: bar; }
-}`);
+`@mixin --m1 { color: green; & { --foo: bar; } }`);
        }, 'serialization of @mixin');
     </script>
 
@@ -53,9 +50,7 @@
       test(() => {
         let ss = style3.sheet;
         assert_equals(ss.cssRules[0].cssText,
-`@mixin --m2 {
-  @contents;
-}`);
+`@mixin --m2 { @contents; }`);
       }, 'serialization of @mixin with @contents');
     </script>
 
@@ -99,9 +94,7 @@
       test(() => {
         let ss = style6.sheet;
         assert_equals(ss.cssRules[0].cssText,
-`@mixin --m3(--arg <length>: 1em, --other-arg) {
-  margin-left: var(--arg);
-}`);
+`@mixin --m3(--arg <length>: 1em, --other-arg) { margin-left: var(--arg); }`);
       }, 'serialization of @mixin with parameters');
     </script>
 
@@ -115,9 +108,7 @@
       test(() => {
         let ss = style7.sheet;
         assert_equals(ss.cssRules[0].cssText,
-`@mixin --m4 {
-  color: green;
-}`);
+`@mixin --m4 { color: green; }`);
       }, 'serialization of @mixin defined without a parameter list');
     </script>
 
@@ -157,7 +148,7 @@
               '@mixin --m(' + parameters + ') { }');
           assert_equals(sheet.cssRules.length, 2);
           const functionText = '@function --f(' + parameters + ') { }';
-          const mixinText = '@mixin --m(' + parameters + ') {\n}';
+          const mixinText = '@mixin --m(' + parameters + ') { }';
           assert_equals(sheet.cssRules[0].cssText, functionText);
           assert_equals(sheet.cssRules[1].cssText, mixinText);
           sheet.replaceSync(functionText + '\n' + mixinText);

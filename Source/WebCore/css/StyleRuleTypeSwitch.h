@@ -59,7 +59,8 @@ namespace WebCore {
     macro(StyleRuleNestedDeclarations, StyleRule, NestedDeclarations) \
     macro(StyleRulePositionTry, StyleRuleBase, PositionTry) \
     macro(StyleRuleFunction, StyleRuleGroup, Function) \
-    macro(StyleRuleFunctionDeclarations, StyleRuleBase, FunctionDeclarations)
+    macro(StyleRuleFunctionDeclarations, StyleRuleBase, FunctionDeclarations) \
+    macro(StyleRuleMixin, StyleRuleGroup, Mixin)
 
 #if ENABLE(SPATIAL_PORTAL)
 #define WEBCORE_FOR_EACH_STYLE_RULE_CLASS_ENVIRONMENT_MAP(macro) \

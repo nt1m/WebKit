@@ -1021,6 +1021,7 @@ css/CSSMaskBorderSourceValue.cpp
 css/CSSMaskBorderWidthValue.cpp
 css/CSSMediaRule.cpp
 css/CSSMeshGradientValue.cpp
+css/CSSMixinRule.cpp
 css/CSSNamedImageValue.cpp
 css/CSSNamespaceRule.cpp
 css/CSSNestedDeclarations.cpp
@@ -1104,6 +1105,7 @@ css/StylePropertyShorthand.cpp
 css/StyleRule.cpp
 css/StyleRuleFunction.cpp
 css/StyleRuleImport.cpp
+css/StyleRuleMixin.cpp
 css/StyleSheet.cpp
 css/StyleSheetContents.cpp @cost:3
 css/StyleSheetList.cpp
@@ -4117,6 +4119,7 @@ JSCSSMathValue.cpp
 JSCSSMatrixComponent.cpp
 JSCSSMatrixComponentOptions.cpp
 JSCSSMediaRule.cpp
+JSCSSMixinRule.cpp
 JSCSSNamespaceRule.cpp
 JSCSSNestedDeclarations.cpp
 JSCSSNumericArray.cpp

@@ -37,6 +37,7 @@
 #include "CSSLayerBlockRule.h"
 #include "CSSLayerStatementRule.h"
 #include "CSSMediaRule.h"
+#include "CSSMixinRule.h"
 #include "CSSNamespaceRule.h"
 #include "CSSNestedDeclarations.h"
 #include "CSSPageRule.h"
@@ -55,6 +56,7 @@
 #include "StylePropertiesInlines.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleRuleTypeSwitch.h"
 #include "StyleSheetContents.h"
 
@@ -63,6 +65,8 @@ namespace WebCore {
 struct SameSizeAsStyleRuleBase : public WTF::RefCountedBase {
     unsigned bitfields : 5;
 };
+
+static_assert(std::to_underlying(StyleRuleType::Mixin) < (1 << 5), "StyleRuleType should fit in StyleRuleBase::m_type");
 
 #if !PLATFORM(WIN)
 static_assert(sizeof(StyleRuleBase) == sizeof(SameSizeAsStyleRuleBase), "StyleRuleBase should stay small");
@@ -200,6 +204,9 @@ Ref<CSSRule> StyleRuleBase::createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRu
         },
         [&](StyleRuleFunctionDeclarations& rule) -> Ref<CSSRule> {
             return CSSFunctionDeclarations::create(rule, parentSheet);
+        },
+        [&](StyleRuleMixin& rule) -> Ref<CSSRule> {
+            return CSSMixinRule::create(rule, parentSheet);
         },
 #if ENABLE(SPATIAL_PORTAL)
         [&](StyleRuleEnvironmentMap& rule) -> Ref<CSSRule> {

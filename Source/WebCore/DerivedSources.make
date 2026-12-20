@@ -1065,6 +1065,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/css/CSSKeyframeRule.idl \
     $(WebCore)/css/CSSKeyframesRule.idl \
     $(WebCore)/css/CSSMediaRule.idl \
+    $(WebCore)/css/CSSMixinRule.idl \
     $(WebCore)/css/CSSNamespaceRule.idl \
     $(WebCore)/css/CSSNestedDeclarations.idl \
     $(WebCore)/css/CSSPageDescriptors.idl \

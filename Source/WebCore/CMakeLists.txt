@@ -1060,6 +1060,7 @@ set(WebCore_NON_SVG_IDL_FILES
     css/CSSLayerBlockRule.idl
     css/CSSLayerStatementRule.idl
     css/CSSMediaRule.idl
+    css/CSSMixinRule.idl
     css/CSSNamespaceRule.idl
     css/CSSNestedDeclarations.idl
     css/CSSPageDescriptors.idl

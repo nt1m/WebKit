@@ -60,6 +60,7 @@ class StyleRuleImport;
 class StyleRuleKeyframes;
 class StyleRuleLayer;
 class StyleRuleMedia;
+class StyleRuleMixin;
 class StyleRuleNamespace;
 class StyleRulePage;
 class StyleRulePositionTry;
@@ -177,6 +178,7 @@ private:
     RefPtr<StyleRuleViewTransition> consumeViewTransitionRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
     RefPtr<StyleRulePositionTry> consumePositionTryRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
     RefPtr<StyleRuleFunction> consumeFunctionRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
+    RefPtr<StyleRuleMixin> consumeMixinRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
 #if ENABLE(SPATIAL_PORTAL)
     RefPtr<StyleRuleEnvironmentMap> consumeEnvironmentMapRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
 #endif
@@ -232,7 +234,12 @@ private:
 
     bool hasStyleRuleAncestor() const
     {
-        return m_ancestorRuleTypeStack.contains(CSSParserEnum::NestedContextType::Style);
+        return m_ancestorRuleTypeStack.contains(CSSParserEnum::NestedContextType::Style) || isInMixinBody();
+    }
+
+    bool isInMixinBody() const
+    {
+        return m_ancestorRuleTypeStack.contains(CSSParserEnum::NestedContextType::Mixin);
     }
 
     // FIXME: we could unify all those into a single stack data structure.

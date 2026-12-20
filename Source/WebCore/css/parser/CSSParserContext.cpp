@@ -148,6 +148,7 @@ CSSParserContext::CSSParserContext(const Settings& settings)
     , cssFontPaletteMixFunctionEnabled { settings.cssFontPaletteMixFunctionEnabled() }
     , cssSymbolsFunctionEnabled { settings.cssSymbolsFunctionEnabled() }
     , cssMeshGradientsEnabled { settings.cssMeshGradientsEnabled() }
+    , cssMixinsEnabled { settings.cssMixinsEnabled() }
     , cssFreeformGradientsEnabled { settings.cssFreeformGradientsEnabled() }
     , viewportSegmentsAPIEnabled { settings.viewportSegmentsAPIEnabled() }
     , cssSingleAxisScrollContainersEnabled { settings.cssSingleAxisScrollContainersEnabled() }
@@ -221,6 +222,7 @@ void add(Hasher& hasher, const CSSParserContext& context)
         context.cssFontPaletteMixFunctionEnabled,
         context.cssSymbolsFunctionEnabled,
         context.cssMeshGradientsEnabled,
+        context.cssMixinsEnabled,
         context.cssFreeformGradientsEnabled,
         context.legacyFontFaceAttributeMode,
         context.viewportSegmentsAPIEnabled,

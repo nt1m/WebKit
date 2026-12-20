@@ -85,6 +85,7 @@
 #include "StyleRule.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleSheetContents.h"
 #include <bitset>
 #include <memory>
@@ -526,6 +527,8 @@ RefPtr<StyleRuleBase> CSSParser::consumeAtRule(CSSParserTokenRange& range, Allow
         return consumePositionTryRule(prelude, block);
     case CSSAtRuleFunction:
         return consumeFunctionRule(prelude, block);
+    case CSSAtRuleMixin:
+        return consumeMixinRule(prelude, block);
 #if ENABLE(SPATIAL_PORTAL)
     case CSSAtRuleEnvironmentMap:
         return consumeEnvironmentMapRule(prelude, block);
@@ -1314,6 +1317,64 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
     return StyleRuleFunction::create(name, WTF::move(*parameters), WTF::move(returnType), WTF::move(functionBody));
 }
 
+RefPtr<StyleRuleMixin> CSSParser::consumeMixinRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
+{
+    if (!m_context.cssMixinsEnabled)
+        return nullptr;
+
+    // https://drafts.csswg.org/css-mixins/#mixin-rule
+    // <@mixin> = @mixin [ <function-token> <function-parameter>#? ,? ) | <ident-token> ] { <block-contents> }
+
+    // "A @mixin rule cannot be a nested group rule; it is invalid within the body of a style rule."
+    if (hasStyleRuleAncestor())
+        return nullptr;
+
+    auto preludeCopy = prelude;
+
+    auto& nameToken = prelude.peek();
+    if (nameToken.type() != FunctionToken && nameToken.type() != IdentToken)
+        return nullptr;
+
+    auto name = nameToken.value().toAtomString();
+    if (!isCustomPropertyName(name))
+        return nullptr;
+
+    Vector<StyleRuleMixin::Parameter> parameters;
+    if (nameToken.type() == FunctionToken) {
+        auto parametersRange = CSSPropertyParserHelpers::consumeFunction(prelude);
+        auto consumedParameters = consumeFunctionParameters(parametersRange, m_context);
+        if (!consumedParameters)
+            return nullptr;
+        parameters = WTF::move(*consumedParameters);
+    } else
+        prelude.consumeIncludingWhitespace();
+
+    if (!prelude.atEnd())
+        return nullptr;
+
+    // "If the mixin parameters contain the same <custom-property-name> more than once, then the @mixin rule is invalid."
+    for (auto& parameter : parameters) {
+        if (std::ranges::count(parameters, parameter.name, &StyleRuleMixin::Parameter::name) > 1)
+            return nullptr;
+    }
+
+    if (RefPtr observerWrapper = m_observerWrapper) {
+        observerWrapper->observer().startRuleHeader(StyleRuleType::Mixin, observerWrapper->startOffset(preludeCopy));
+        observerWrapper->observer().endRuleHeader(observerWrapper->endOffset(preludeCopy));
+        observerWrapper->observer().startRuleBody(observerWrapper->previousTokenStartOffset(block));
+    }
+
+    // "The mixin body is parsed as if it were a nested declarations rule."
+    m_ancestorRuleTypeStack.append(CSSParserEnum::NestedContextType::Mixin);
+    auto mixinBody = consumeNestedGroupRules(block);
+    m_ancestorRuleTypeStack.removeLast();
+
+    if (RefPtr observerWrapper = m_observerWrapper)
+        observerWrapper->observer().endRuleBody(observerWrapper->endOffset(block));
+
+    return StyleRuleMixin::create(name, WTF::move(parameters), WTF::move(mixinBody));
+}
+
 RefPtr<StyleRuleScope> CSSParser::consumeScopeRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
 {
     auto preludeRangeCopy = prelude;
@@ -1406,6 +1467,11 @@ RefPtr<StyleRuleStartingStyle> CSSParser::consumeStartingStyleRule(CSSParserToke
 
 RefPtr<StyleRuleLayer> CSSParser::consumeLayerRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block)
 {
+    // "@layer is not valid within a mixin body."
+    // https://drafts.csswg.org/css-mixins/#mixin-body
+    if (isInMixinBody())
+        return nullptr;
+
     auto preludeCopy = prelude;
 
     if (!block) {
@@ -1783,7 +1849,7 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
                 auto lastAncestor = lastAncestorRuleType();
                 ASSERT(lastAncestor);
                 // Style rule only support nested group rule.
-                if (*lastAncestor == CSSParserEnum::NestedContextType::Style && !rule->isGroupRule())
+                if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isNestedGroupRule())
                     break;
                 storeDeclarations();
                 topContext().m_parsedRules.append(rule.releaseNonNull());

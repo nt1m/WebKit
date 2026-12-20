@@ -1363,6 +1363,7 @@ $(PROJECT_DIR)/css/CSSKeyframesRule.idl
 $(PROJECT_DIR)/css/CSSLayerBlockRule.idl
 $(PROJECT_DIR)/css/CSSLayerStatementRule.idl
 $(PROJECT_DIR)/css/CSSMediaRule.idl
+$(PROJECT_DIR)/css/CSSMixinRule.idl
 $(PROJECT_DIR)/css/CSSNamespaceRule.idl
 $(PROJECT_DIR)/css/CSSNestedDeclarations.idl
 $(PROJECT_DIR)/css/CSSPageDescriptors.idl

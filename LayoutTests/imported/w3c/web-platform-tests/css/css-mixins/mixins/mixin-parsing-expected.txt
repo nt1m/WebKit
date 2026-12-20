@@ -1,29 +1,29 @@
 
-FAIL @layer (statement) is invalid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @layer (block) is invalid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @layer (anonymous) is invalid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @result is invalid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL result descriptor is invalid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL declaration is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL custom property is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL style rule is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL style rule (relative) is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @media is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @supports is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @container is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @starting-style is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @scope is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @scope (implicit) is valid in @mixin assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within the mixin body (statement) assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within the mixin body (block) assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within a nested style rule assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within @media assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within @supports assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within @container assert_equals: mixin is present expected 1 but got 0
-FAIL @layer is dropped within @scope assert_equals: mixin is present expected 1 but got 0
-FAIL @mixin and @keyframes are valid within @media assert_equals: expected 2 but got 1
-FAIL @mixin and @keyframes are valid within @container assert_equals: expected 2 but got 1
-FAIL @mixin and @keyframes are valid within @supports assert_equals: expected 2 but got 1
+PASS @layer (statement) is invalid in @mixin
+PASS @layer (block) is invalid in @mixin
+PASS @layer (anonymous) is invalid in @mixin
+PASS @result is invalid in @mixin
+PASS result descriptor is invalid in @mixin
+PASS declaration is valid in @mixin
+PASS custom property is valid in @mixin
+PASS style rule is valid in @mixin
+PASS style rule (relative) is valid in @mixin
+PASS @media is valid in @mixin
+PASS @supports is valid in @mixin
+PASS @container is valid in @mixin
+PASS @starting-style is valid in @mixin
+PASS @scope is valid in @mixin
+PASS @scope (implicit) is valid in @mixin
+PASS @layer is dropped within the mixin body (statement)
+PASS @layer is dropped within the mixin body (block)
+PASS @layer is dropped within a nested style rule
+PASS @layer is dropped within @media
+PASS @layer is dropped within @supports
+PASS @layer is dropped within @container
+PASS @layer is dropped within @scope
+PASS @mixin and @keyframes are valid within @media
+PASS @mixin and @keyframes are valid within @container
+PASS @mixin and @keyframes are valid within @supports
 FAIL @mixin and @keyframes are valid within @navigation assert_equals: expected 1 but got 0
-FAIL @mixin and @keyframes are valid within @layer assert_equals: expected 2 but got 1
+PASS @mixin and @keyframes are valid within @layer
 

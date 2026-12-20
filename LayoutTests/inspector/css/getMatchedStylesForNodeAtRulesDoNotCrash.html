@@ -90,6 +90,12 @@ function test()
         selector: "#target-layer",
     });
 
+    addTestCase({
+        name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Mixin",
+        description: "Reparsing a stylesheet containing a @mixin rule should not crash the web process.",
+        selector: "#target-mixin",
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
@@ -202,5 +208,22 @@ function test()
         }
     </style>
     <div id="target-layer"></div>
+
+    <style>
+        @mixin --testMixin {
+            color: red;
+            .unmatched-mixin {
+                color: red;
+            }
+            @media (width) {
+                color: red;
+            }
+        }
+
+        #target-mixin {
+            color: green;
+        }
+    </style>
+    <div id="target-mixin"></div>
 </body>
 </html>

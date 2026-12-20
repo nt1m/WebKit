@@ -31,6 +31,8 @@ enum class NestedContextType : uint8_t {
     Style,
     Scope,
     Function,
+    // A mixin body, which is parsed like the body of a style rule.
+    Mixin,
 };
 
 using NestedContext = std::optional<NestedContextType>;

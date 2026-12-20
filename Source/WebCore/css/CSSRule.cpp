@@ -22,6 +22,7 @@
 #include "config.h"
 #include "CSSRule.h"
 
+#include "CSSMixinRule.h"
 #include "CSSScopeRule.h"
 #include "CSSStyleRule.h"
 #include "CSSStyleSheet.h"
@@ -82,7 +83,7 @@ bool CSSRule::hasStyleRuleAncestor() const
 {
     RefPtr current = this->parentRule();
     while (current) {
-        if (current->styleRuleType() == StyleRuleType::Style)
+        if (current->styleRuleType() == StyleRuleType::Style || current->styleRuleType() == StyleRuleType::Mixin)
             return true;
 
         current = current->parentRule();
@@ -90,11 +91,21 @@ bool CSSRule::hasStyleRuleAncestor() const
     return false;
 }
 
+bool CSSRule::isInMixinBody() const
+{
+    for (RefPtr parentRule = this->parentRule(); parentRule; parentRule = parentRule->parentRule()) {
+        if (is<CSSMixinRule>(*parentRule))
+            return true;
+    }
+    return false;
+}
+
 CSSParserEnum::NestedContext CSSRule::nestedContext() const
 {
     for (RefPtr parentRule = this->parentRule(); parentRule; parentRule = parentRule->parentRule()) {
-        if (is<CSSStyleRule>(*parentRule))
-            return CSSParserEnum::NestedContextType::Style;
+        // A mixin body is parsed like the body of a style rule.
+        if (is<CSSStyleRule>(*parentRule) || is<CSSMixinRule>(*parentRule))
+            return isInMixinBody() ? CSSParserEnum::NestedContextType::Mixin : CSSParserEnum::NestedContextType::Style;
         if (is<CSSScopeRule>(*parentRule))
             return CSSParserEnum::NestedContextType::Scope;
     }

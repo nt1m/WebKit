@@ -2,7 +2,7 @@ Some text.
 Some text.
 Some text.
 
-FAIL invalidation of @mixin from same stylesheet assert_equals: expected (string) "--m1" but got (undefined) undefined
-FAIL invalidation of @mixin from different stylesheet undefined is not an object (evaluating 'ss.cssRules[1].name')
-FAIL invalidation on adding @apply rule undefined is not an object (evaluating 'ss.cssRules[1].insertRule')
+FAIL invalidation of @mixin from same stylesheet assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
+FAIL invalidation of @mixin from different stylesheet assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
+FAIL invalidation on adding @apply rule The string did not match the expected pattern.
 

@@ -50,6 +50,7 @@
 #include "StyleRule.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleRuleTypeSwitch.h"
 #include "UserContentProvider.h"
 #include <wtf/Deque.h>
@@ -603,7 +604,8 @@ bool StyleSheetContents::traverseSubresources(NOESCAPE const Function<bool(const
             [](const StyleRuleStartingStyle&) { return false; },
             [](const StyleRulePositionTry&) { return false; },
             [](const StyleRuleFunction&) { return false; },
-            [](const StyleRuleFunctionDeclarations&) { return false; }
+            [](const StyleRuleFunctionDeclarations&) { return false; },
+            [](const StyleRuleMixin&) { return false; }
         );
     });
 }
@@ -680,7 +682,8 @@ bool StyleSheetContents::mayDependOnBaseURL() const
             [](const StyleRuleStartingStyle&) { return false; },
             [](const StyleRulePositionTry&) { return false; },
             [](const StyleRuleFunction&) { return false; },
-            [](const StyleRuleFunctionDeclarations&) { return false; }
+            [](const StyleRuleFunctionDeclarations&) { return false; },
+            [](const StyleRuleMixin&) { return false; }
         );
     });
 }
