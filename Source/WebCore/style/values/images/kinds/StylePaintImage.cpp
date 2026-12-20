@@ -143,7 +143,7 @@ static RefPtr<CSSValue> extractComputedProperty(const AtomString& name, Element&
 {
     Extractor extractor(&element);
 
-    if (isCustomPropertyName(name))
+    if (isExposedCustomPropertyName(name))
         return extractor.customPropertyValue(name);
 
     CSSPropertyID propertyID = cssPropertyID(name);

@@ -1,0 +1,7 @@
+
+PASS The style() query of a nested @container refers to the private property (plain)
+PASS The style() query of a nested @container refers to the private property (boolean)
+PASS The style() query of a nested @container refers to the private property (range)
+PASS The style() query of a nested @container refers to the private property (mixin)
+PASS The value of a style() feature of a nested @container is not a reference to the private property
+

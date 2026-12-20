@@ -3390,6 +3390,7 @@ style/StyleInvalidator.cpp @cost:4
 style/StyleLocalPropertyRegistry.cpp
 style/StyleNameScope.cpp
 style/StylePendingResources.cpp @header:RenderStyleGetters @cost:5
+style/StylePrivateProperties.cpp
 style/StyleRelations.cpp @header:RenderStyleGetters @cost:5
 style/StyleResolveForDocument.cpp @header:RenderStyleGetters @cost:7
 style/StyleResolveForFont.cpp

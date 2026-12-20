@@ -52,10 +52,12 @@ public:
     void set(const AtomString&, Ref<const CustomProperty>&&);
 
     unsigned size() const { return m_size; }
+    // Private properties have hidden names, which aren't exposed to the page.
+    unsigned exposedSize() const { return m_size - m_hiddenSize; }
     bool mayHaveAnimatableProperties() const { return m_mayHaveAnimatableProperties; }
 
     void forEach(NOESCAPE const Function<IterationStatus(const KeyValuePair<AtomString, Ref<const CustomProperty>>&)>&) const;
-    AtomString findKeyAtIndex(unsigned) const;
+    AtomString findExposedKeyAtIndex(unsigned) const;
 
 private:
     CustomPropertyData() = default;
@@ -66,6 +68,7 @@ private:
     const RefPtr<const CustomPropertyData> m_parentValues;
     CustomPropertyValueMap m_ownValues;
     unsigned m_size { 0 };
+    unsigned m_hiddenSize { 0 };
     unsigned m_ancestorCount { 0 };
     bool m_mayHaveAnimatableProperties { false };
 #if ASSERT_ENABLED

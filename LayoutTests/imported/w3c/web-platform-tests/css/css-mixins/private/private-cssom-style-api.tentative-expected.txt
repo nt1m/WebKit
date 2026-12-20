@@ -5,7 +5,7 @@ PASS selectorText is empty and ignores assignment
 PASS style exposes and mutates private declarations
 PASS style does not contain the @property rules of the private rule
 PASS style.cssText uses private declaration parsing
-FAIL individual style setters preserve private declaration restrictions assert_equals: expected "" but got "30px"
+PASS individual style setters preserve private declaration restrictions
 PASS style.cssText filters non-custom declarations
 PASS styleMap exposes and mutates private declarations
 FAIL style mutations update detached private rules assert_equals: expected "@private { --x: 20px; }" but got "@private { --x: 10px; }"

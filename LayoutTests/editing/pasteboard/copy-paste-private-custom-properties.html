@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<style>
+.private {
+    @private { --x: rgb(0, 128, 0); }
+    color: var(--x);
+}
+@mixin --m {
+    @private { --y: rgb(0, 128, 0); }
+    background-color: var(--y);
+}
+.mixin {
+    @apply --m;
+}
+</style>
+</head>
+<body>
+<div id="copy" contenteditable="true"><span class="private">private</span> <span class="mixin">mixin</span></div>
+<div id="paste" contenteditable="true"></div>
+<script>
+description("Copying content styled with private custom properties doesn't put their hidden names in the pasted content.");
+
+const copy = document.getElementById("copy");
+copy.focus();
+document.execCommand("selectAll");
+document.execCommand("copy");
+const paste = document.getElementById("paste");
+paste.focus();
+document.execCommand("paste");
+
+shouldBeFalse("paste.innerHTML.includes('\\u0000')");
+shouldBeFalse("paste.innerHTML.includes('\\uFFFD')");
+shouldBeTrue("Array.from(paste.querySelectorAll('*')).every(element => Array.from(element.style).every(name => !name.startsWith('--') || name == '--x' || name == '--y'))");
+copy.remove();
+paste.remove();
+</script>
+</body>
+</html>

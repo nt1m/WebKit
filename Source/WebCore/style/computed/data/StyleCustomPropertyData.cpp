@@ -26,6 +26,8 @@
 
 #include "config.h"
 #include "StyleCustomPropertyData.h"
+
+#include "CSSPropertyParser.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore::Style {
@@ -36,6 +38,7 @@ static constexpr auto maximumAncestorCount = 4;
 
 CustomPropertyData::CustomPropertyData(const CustomPropertyData& other)
     : m_size(other.m_size)
+    , m_hiddenSize(other.m_hiddenSize)
     , m_mayHaveAnimatableProperties(other.m_mayHaveAnimatableProperties)
 {
     auto shouldReferenceAsParentValues = [&] {
@@ -92,8 +95,11 @@ void CustomPropertyData::set(const AtomString& name, Ref<const CustomProperty>&&
     bool isNewEntry = m_ownValues.set(name, WTF::move(value)).isNewEntry;
 
     bool isNewProperty = isNewEntry && (!m_parentValues || !m_parentValues->get(name));
-    if (isNewProperty)
+    if (isNewProperty) {
         ++m_size;
+        if (isHiddenCustomPropertyName(name))
+            ++m_hiddenSize;
+    }
 }
 
 bool CustomPropertyData::operator==(const CustomPropertyData& other) const
@@ -162,11 +168,13 @@ void CustomPropertyData::forEach(NOESCAPE const Function<IterationStatus(const K
     forEachInternal(callback);
 }
 
-AtomString CustomPropertyData::findKeyAtIndex(unsigned index) const
+AtomString CustomPropertyData::findExposedKeyAtIndex(unsigned index) const
 {
     unsigned currentIndex = 0;
     AtomString key;
     forEachInternal([&](auto& entry) {
+        if (m_hiddenSize && isHiddenCustomPropertyName(entry.key))
+            return IterationStatus::Continue;
         if (currentIndex == index) {
             key = entry.key;
             return IterationStatus::Done;

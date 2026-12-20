@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<title>CSS @private: @property in a media query</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private-reg">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-3/#processing">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<iframe id="frame" style="width: 100px; height: 100px"></iframe>
+<script>
+  const frameContent = `
+    <style>
+      .parent {
+        @private { --x: 5px; }
+        @media (min-width: 500px) {
+          @private {
+            @property --x {
+              syntax: "<length>";
+              inherits: false;
+              initial-value: 0px;
+            }
+          }
+        }
+        & > .child { width: var(--x); }
+      }
+      @mixin --m {
+        @private { --y: 5px; }
+        @media (min-width: 500px) {
+          @private {
+            @property --y {
+              syntax: "<length>";
+              inherits: false;
+              initial-value: 0px;
+            }
+          }
+        }
+        & > .child { width: var(--y); }
+      }
+      .mixin {
+        @apply --m;
+      }
+      .color {
+        color: green;
+        @media (min-width: 500px) {
+          @private {
+            @property --z {
+              syntax: "<length>";
+              inherits: false;
+              initial-value: 0px;
+            }
+          }
+          color: blue;
+        }
+      }
+      @mixin --registers {
+        @private {
+          @property --w {
+            syntax: "<length>";
+            inherits: false;
+            initial-value: 0px;
+          }
+        }
+      }
+      .mixin-color, .sibling {
+        color: green;
+      }
+      @media (min-width: 500px) {
+        .mixin-color {
+          color: blue;
+          @apply --registers;
+        }
+        .sibling {
+          color: blue;
+        }
+      }
+    </style>
+    <div class="parent"><div class="child" id="child"></div></div>
+    <div class="mixin"><div class="child" id="mixin-child"></div></div>
+    <div class="color" id="color"></div>
+    <div class="mixin-color" id="mixin-color"></div>
+    <div class="sibling" id="sibling"></div>
+  `;
+
+  function waitForFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
+  promise_test(async () => {
+    const frame = document.getElementById('frame');
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.srcdoc = frameContent;
+    });
+    const frameDocument = frame.contentDocument;
+    const width = id => frameDocument.defaultView.getComputedStyle(frameDocument.getElementById(id)).width;
+
+    assert_equals(width('child'), '5px', 'Not registered when the media query does not match');
+    assert_equals(width('mixin-child'), '5px', 'Not registered in the mixin when the media query does not match');
+
+    frame.style.width = '600px';
+    await waitForFrame();
+    assert_equals(width('child'), '0px', 'Registered when the media query matches');
+    assert_equals(width('mixin-child'), '0px', 'Registered in the mixin when the media query matches');
+
+    frame.style.width = '100px';
+    await waitForFrame();
+    assert_equals(width('child'), '5px', 'Not registered when the media query stops matching');
+    assert_equals(width('mixin-child'), '5px', 'Not registered in the mixin when the media query stops matching');
+  }, 'A @property rule in a @private rule only registers the private property when its media query matches');
+
+  promise_test(async () => {
+    const frame = document.getElementById('frame');
+    frame.style.width = '100px';
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.srcdoc = frameContent;
+    });
+    const frameDocument = frame.contentDocument;
+    const color = id => frameDocument.defaultView.getComputedStyle(frameDocument.getElementById(id)).color;
+
+    for (const id of ['color', 'mixin-color', 'sibling'])
+      assert_equals(color(id), 'rgb(0, 128, 0)', `${id} when the media query does not match`);
+
+    frame.style.width = '600px';
+    await waitForFrame();
+    for (const id of ['color', 'mixin-color', 'sibling'])
+      assert_equals(color(id), 'rgb(0, 0, 255)', `${id} when the media query matches`);
+
+    frame.style.width = '100px';
+    await waitForFrame();
+    for (const id of ['color', 'mixin-color', 'sibling'])
+      assert_equals(color(id), 'rgb(0, 128, 0)', `${id} when the media query stops matching`);
+  }, 'The rules in a media query with a @property rule in a @private rule only apply when it matches');
+</script>

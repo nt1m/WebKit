@@ -154,6 +154,9 @@ public:
     bool hasScopeRules() const { return !m_scopeRules.isEmpty(); }
     Vector<Ref<const StyleRuleScope>> scopeRulesFor(const RuleData&) const;
 
+    // The declarations that the rule applies, which refer to the private properties by their hidden names.
+    const StyleProperties& propertiesFor(const RuleData&) const LIFETIME_BOUND;
+
     const RefPtr<const StyleRulePositionTry> positionTryRuleForName(const AtomString&) const;
     RefPtr<const StyleRuleMixin> mixinForName(const AtomString&) const;
 
@@ -272,6 +275,10 @@ private:
     Vector<ScopeAndParent> m_scopeRules;
     Vector<ScopeRuleIdentifier> m_scopeRuleIdentifierForRulePosition;
 
+    // @private
+    // The rules keep their own declarations, which the CSSOM and Web Inspector see.
+    HashMap<unsigned, Ref<const StyleProperties>, IntHash<unsigned>, WTF::UnsignedWithZeroKeyHashTraits<unsigned>> m_propertiesWithHiddenNamesForRulePosition;
+
     // @position-try
     HashMap<AtomString, Ref<const StyleRulePositionTry>> m_positionTryRules;
 
@@ -314,6 +321,15 @@ inline CascadeLayerPriority RuleSet::cascadeLayerPriorityFor(const RuleData& rul
         return cascadeLayerPriorityForUnlayered;
     auto identifier = m_cascadeLayerIdentifierForRulePosition[ruleData.position()];
     return cascadeLayerPriorityForIdentifier(identifier);
+}
+
+inline const StyleProperties& RuleSet::propertiesFor(const RuleData& ruleData) const
+{
+    if (!ruleData.hasPropertiesWithHiddenNames()) [[likely]]
+        return ruleData.styleRule().properties();
+    auto iterator = m_propertiesWithHiddenNamesForRulePosition.find(ruleData.position());
+    ASSERT(iterator != m_propertiesWithHiddenNamesForRulePosition.end());
+    return iterator->value;
 }
 
 inline Vector<Ref<const StyleRuleContainer>> RuleSet::containerQueryChainFor(ContainerQueryIdentifier identifier) const

@@ -74,6 +74,9 @@ public:
     IsStartingStyle isStartingStyle() const { return static_cast<IsStartingStyle>(m_isStartingStyle); }
     bool isEnabled() const { return m_isEnabled; }
     void setEnabled(bool value) { m_isEnabled = value; }
+    // The RuleSet has the declarations of the rule, with the hidden names of the private properties visible in it.
+    bool hasPropertiesWithHiddenNames() const { return m_hasPropertiesWithHiddenNames; }
+    void setHasPropertiesWithHiddenNames() { m_hasPropertiesWithHiddenNames = true; }
 
     const SelectorFilter::Hashes& descendantSelectorIdentifierHashes() const LIFETIME_BOUND { return m_descendantSelectorIdentifierHashes; }
 
@@ -92,6 +95,7 @@ private:
     unsigned m_pseudoElementBoxGeneration : 1;
     // If we have more rules than 2^bitcount here we'll get confused about rule order.
     unsigned m_position : 21;
+    unsigned m_hasPropertiesWithHiddenNames : 1;
     SelectorFilter::Hashes m_descendantSelectorIdentifierHashes;
 };
 

@@ -63,12 +63,16 @@ public:
     // The child rules are the contents block.
     bool hasContentsBlock() const { return type() == StyleRuleType::ApplyBlock; }
 
+    // Each application of a mixin has its own private properties.
+    PrivateScopeIdentifier privateScopeIdentifier() const { return m_privateScopeIdentifier; }
+
 private:
     StyleRuleApply(StyleRuleType, const AtomString& name, FixedVector<Ref<CSSVariableData>>&&, Vector<Ref<StyleRuleBase>>&&);
     StyleRuleApply(const StyleRuleApply&);
 
     const AtomString m_name;
     const FixedVector<Ref<CSSVariableData>> m_arguments;
+    const PrivateScopeIdentifier m_privateScopeIdentifier { PrivateScopeIdentifier::generate() };
 };
 
 // https://drafts.csswg.org/css-mixins/#contents-rule

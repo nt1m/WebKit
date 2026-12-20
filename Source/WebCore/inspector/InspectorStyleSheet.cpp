@@ -140,7 +140,7 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::EnvironmentMap:
     case StyleRuleType::Function:
     case StyleRuleType::FunctionDeclarations:
-    // FIXME: Support mixins in Web Inspector.
+    // FIXME: Support mixins and @private in Web Inspector.
     case StyleRuleType::Mixin:
     case StyleRuleType::ApplyStatement:
     case StyleRuleType::ApplyBlock:

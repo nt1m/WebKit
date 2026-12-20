@@ -1,0 +1,5 @@
+
+
+PASS A @property rule in a @private rule only registers the private property when its media query matches
+PASS The rules in a media query with a @property rule in a @private rule only apply when it matches
+

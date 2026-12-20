@@ -175,7 +175,8 @@ void CustomPropertyRegistry::invalidate(const AtomString& customProperty)
     m_scope->invalidateMatchedDeclarationsCache();
 
     // FIXME: Invalidate all?
-    if (!customProperty.isNull())
+    // No animation refers to the hidden names of the private properties.
+    if (!customProperty.isNull() && !isHiddenCustomPropertyName(customProperty))
         notifyAnimationsOfCustomPropertyRegistration(customProperty);
 }
 

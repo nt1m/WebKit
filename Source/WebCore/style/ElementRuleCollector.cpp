@@ -144,11 +144,14 @@ inline void ElementRuleCollector::addMatchedRule(const RuleData& ruleData, unsig
 {
     auto cascadeLayerPriority = ruleSet.cascadeLayerPriorityFor(ruleData);
     m_matchedRules.append({ &ruleData, specificity, scopingRootDistance, matchRequest.styleScopeOrdinal, cascadeLayerPriority });
+    if (ruleData.hasPropertiesWithHiddenNames()) [[unlikely]]
+        m_propertiesWithHiddenNames.add(&ruleData, ruleSet.propertiesFor(ruleData));
 }
 
 void ElementRuleCollector::clearMatchedRules()
 {
     m_matchedRules.clear();
+    m_propertiesWithHiddenNames.clear();
     m_matchedRuleTransferIndex = 0;
 }
 
@@ -332,14 +335,15 @@ void ElementRuleCollector::transferMatchedRules(DeclarationOrigin declarationOri
             continue;
         }
 
+        auto& ruleData = *matchedRule.ruleData;
         addMatchedProperties({
-            matchedRule.ruleData->styleRule().properties(),
-            static_cast<uint8_t>(matchedRule.ruleData->linkMatchType()),
-            matchedRule.ruleData->propertyAllowlist(),
+            ruleData.hasPropertiesWithHiddenNames() ? *m_propertiesWithHiddenNames.get(&ruleData) : ruleData.styleRule().properties(),
+            static_cast<uint8_t>(ruleData.linkMatchType()),
+            ruleData.propertyAllowlist(),
             matchedRule.styleScopeOrdinal,
             FromStyleAttribute::No,
             matchedRule.cascadeLayerPriority,
-            matchedRule.ruleData->isStartingStyle()
+            ruleData.isStartingStyle()
         }, declarationOrigin);
     }
 }

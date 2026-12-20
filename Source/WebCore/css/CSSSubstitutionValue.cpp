@@ -70,6 +70,11 @@ Ref<CSSSubstitutionValue> CSSSubstitutionValue::create(Ref<CSSVariableData>&& da
     return adoptRef(*new CSSSubstitutionValue(WTF::move(data), CSSNamespacePrefixMap { }));
 }
 
+Ref<CSSSubstitutionValue> CSSSubstitutionValue::copyWithData(Ref<CSSVariableData>&& data) const
+{
+    return adoptRef(*new CSSSubstitutionValue(WTF::move(data), m_namespacePrefixMap));
+}
+
 bool CSSSubstitutionValue::equals(const CSSSubstitutionValue& other) const
 {
     return arePointingToEqualData(m_data, other.m_data);

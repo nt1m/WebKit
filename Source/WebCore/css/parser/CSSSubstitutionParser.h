@@ -30,6 +30,7 @@
 #pragma once
 
 #include "CSSParserTokenRange.h"
+#include "CSSValueKeywords.h"
 #include <WebCore/CSSNamespacePrefixMap.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
@@ -47,6 +48,17 @@ class CustomProperty;
 class CSSSubstitutionParser {
 public:
     static bool containsSubstitutionFunctions(CSSParserTokenRange, const CSSParserContext&);
+
+    // The arbitrary substitution function that the token starts, if it is one.
+    static std::optional<CSSValueID> substitutionFunction(const CSSParserToken&, const CSSParserContext&);
+
+    // <if-args-branch> = <declaration-value> : <declaration-value>?
+    // The first top-level colon of a branch of if() separates its condition from its value.
+    struct IfArgumentsBranch {
+        CSSParserTokenRange condition;
+        std::optional<CSSParserTokenRange> value;
+    };
+    static IfArgumentsBranch consumeIfArgumentsBranch(CSSParserTokenRange&);
 
     static RefPtr<CSSCustomPropertyValue> parseDeclarationValue(const AtomString&, CSSParserTokenRange, const CSSParserContext&, const CSSNamespacePrefixMap& = { });
     static RefPtr<const Style::CustomProperty> parseInitialValueForUniversalSyntax(const AtomString&, CSSParserTokenRange);

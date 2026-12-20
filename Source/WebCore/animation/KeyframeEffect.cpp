@@ -174,7 +174,7 @@ static inline CSSPropertyID IDLAttributeNameToAnimationPropertyName(const AtomSt
     // 4. Otherwise, return the result of applying the IDL attribute to CSS property algorithm [CSSOM] to attribute.
     auto cssPropertyId = CSSStyleProperties::getCSSPropertyIDFromJavaScriptPropertyName(idlAttributeName);
 
-    if (cssPropertyId == CSSPropertyID::Invalid && isCustomPropertyName(idlAttributeName))
+    if (cssPropertyId == CSSPropertyID::Invalid && isExposedCustomPropertyName(idlAttributeName))
         return CSSPropertyID::Custom;
 
     // We need to check that converting the property back to IDL form yields the same result such that a property passed

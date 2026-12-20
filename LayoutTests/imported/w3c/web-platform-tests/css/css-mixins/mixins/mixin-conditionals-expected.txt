@@ -8,9 +8,9 @@ This text should be green.
 
 PASS @media and @supports wrapping mixin declarations
 PASS @container wrapping mixin declarations
-FAIL @media and @supports wrapping @private variables assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
-FAIL @container wrapping @private variables assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
-FAIL @private variables with different containers are not incorrectly cached assert_equals: expected "rgb(0, 0, 255)" but got "rgb(0, 0, 0)"
-FAIL Unconditional @private declarations override earlier conditional ones assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
-FAIL @private variables in nested @media and @container rules assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+PASS @media and @supports wrapping @private variables
+PASS @container wrapping @private variables
+PASS @private variables with different containers are not incorrectly cached
+PASS Unconditional @private declarations override earlier conditional ones
+PASS @private variables in nested @media and @container rules
 

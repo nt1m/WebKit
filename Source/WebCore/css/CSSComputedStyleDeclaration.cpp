@@ -132,7 +132,7 @@ unsigned CSSComputedStyleDeclaration::length() const
     if (!style)
         return 0;
 
-    return exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().size() + style->nonInheritedCustomProperties().size();
+    return exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().exposedSize() + style->nonInheritedCustomProperties().exposedSize();
 }
 
 String CSSComputedStyleDeclaration::item(unsigned i) const
@@ -152,15 +152,15 @@ String CSSComputedStyleDeclaration::item(unsigned i) const
 
     Ref inheritedCustomProperties = style->inheritedCustomProperties();
 
-    // FIXME: findKeyAtIndex does a linear search for the property name, so if
+    // FIXME: findExposedKeyAtIndex does a linear search for the property name, so if
     // we are called in a loop over all item indexes, we'll spend quadratic time
     // searching for keys.
 
-    if (i < exposedComputedCSSPropertyIDs().size() + inheritedCustomProperties->size())
-        return inheritedCustomProperties->findKeyAtIndex(i - exposedComputedCSSPropertyIDs().size());
+    if (i < exposedComputedCSSPropertyIDs().size() + inheritedCustomProperties->exposedSize())
+        return inheritedCustomProperties->findExposedKeyAtIndex(i - exposedComputedCSSPropertyIDs().size());
 
     Ref nonInheritedCustomProperties = style->nonInheritedCustomProperties();
-    return nonInheritedCustomProperties->findKeyAtIndex(i - inheritedCustomProperties->size() - exposedComputedCSSPropertyIDs().size());
+    return nonInheritedCustomProperties->findExposedKeyAtIndex(i - inheritedCustomProperties->exposedSize() - exposedComputedCSSPropertyIDs().size());
 }
 
 CSSRule* CSSComputedStyleDeclaration::parentRule() const
@@ -178,7 +178,7 @@ RefPtr<DeprecatedCSSOMValue> CSSComputedStyleDeclaration::getPropertyCSSValue(co
     if (m_isEmpty)
         return nullptr;
 
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         return extractor().customPropertyValueDeprecatedCSSOMValue(AtomString { propertyName }, *this);
 
     auto propertyID = cssPropertyID(propertyName);
@@ -193,7 +193,7 @@ String CSSComputedStyleDeclaration::getPropertyValue(const String& propertyName)
     if (m_isEmpty)
         return String();
 
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         return extractor().customPropertyValueSerialization(AtomString { propertyName }, CSS::defaultSerializationContext());
 
     auto propertyID = cssPropertyID(propertyName);

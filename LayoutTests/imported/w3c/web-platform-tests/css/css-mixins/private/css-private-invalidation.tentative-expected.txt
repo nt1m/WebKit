@@ -1,10 +1,10 @@
 
-FAIL Private CSSOM mutations invalidate the containing style rule assert_equals: expected "10px" but got "784px"
-FAIL Private declarations in separate blocks share the enclosing scope assert_equals: expected "11px" but got "99px"
-FAIL Private declarations respect media conditions and cascade layers assert_equals: expected "20px" but got "99px"
-FAIL Private declarations retain their container-query conditions assert_equals: expected "10px" but got "100px"
-FAIL Private blocks participate in declaration source order assert_equals: expected "30px" but got "20px"
-FAIL Changing an element-scoped @private variable invalidates descendants assert_equals: expected "10px" but got "784px"
-FAIL An eclipsing @private variable isolates descendants from outer value changes assert_equals: expected "20px" but got "784px"
-FAIL Private variables propagate through elements without variable references assert_equals: expected "10px" but got "784px"
+PASS Private CSSOM mutations invalidate the containing style rule
+PASS Private declarations in separate blocks share the enclosing scope
+PASS Private declarations respect media conditions and cascade layers
+PASS Private declarations retain their container-query conditions
+PASS Private blocks participate in declaration source order
+PASS Changing an element-scoped @private variable invalidates descendants
+PASS An eclipsing @private variable isolates descendants from outer value changes
+PASS Private variables propagate through elements without variable references
 

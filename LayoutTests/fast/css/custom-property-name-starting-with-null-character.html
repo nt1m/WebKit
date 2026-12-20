@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<title>Custom property names starting with "--" and U+0000 are the hidden names of private properties</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+  #target {
+    @private { --x: green; }
+    color: var(--x);
+  }
+</style>
+<div id="target"></div>
+<script>
+  // WebKit gives private properties hidden names starting with "--" and U+0000, which the CSS tokenizer can't
+  // produce, so that the page can't refer to them.
+  const hiddenName = '--\u0000x';
+
+  test(() => {
+    const style = document.getElementById('target').style;
+    style.setProperty(hiddenName, 'red');
+    assert_equals(style.getPropertyValue(hiddenName), '');
+    assert_equals(style.length, 0);
+  }, 'The CSSOM does not set custom properties with hidden names');
+
+  test(() => {
+    assert_throws_dom('SyntaxError', () => CSS.registerProperty({ name: hiddenName, syntax: '*', inherits: true }));
+  }, 'Custom properties with hidden names cannot be registered');
+
+  test(() => {
+    assert_false(CSS.supports(hiddenName, 'red'));
+  }, 'CSS.supports() does not take hidden names');
+
+  test(() => {
+    const target = document.getElementById('target');
+    assert_throws_js(TypeError, () => target.attributeStyleMap.set(hiddenName, 'red'));
+    assert_throws_js(TypeError, () => target.computedStyleMap().get(hiddenName));
+  }, 'Typed OM does not take hidden names');
+
+  test(() => {
+    const target = document.getElementById('target');
+    target.setAttribute('data-name', hiddenName);
+    target.style.setProperty('--ident', 'ident(attr(data-name))');
+    assert_equals(getComputedStyle(target).getPropertyValue('--ident'), '');
+    target.removeAttribute('style');
+  }, 'ident() does not make hidden names');
+
+  test(() => {
+    const animation = document.getElementById('target').animate({ [hiddenName]: ['red', 'green'] }, 1000);
+    assert_false(animation.effect.getKeyframes().some(keyframe => hiddenName in keyframe));
+    animation.cancel();
+  }, 'Keyframes do not take hidden names');
+</script>

@@ -30,10 +30,12 @@ namespace WebCore {
 
 class CSSStyleSheet;
 class StyleRuleApply;
+class StyleRuleContainer;
 class StyleRuleContents;
 class StyleRuleFunction;
 class StyleRuleFunctionDeclarations;
 class StyleRuleMixin;
+class StyleRulePrivate;
 
 namespace Style {
 
@@ -58,7 +60,7 @@ private:
     void addChildRules(const Vector<Ref<StyleRuleBase>>&);
     void addChildRule(Ref<StyleRuleBase>);
     NODELETE void disallowDynamicMediaQueryEvaluationIfNeeded();
-    void addStyleRuleWithSelectorList(const CSSSelectorList&, const StyleRule&);
+    void addStyleRuleWithSelectorList(const CSSSelectorList&, const StyleRule&, const StyleProperties* propertiesWithHiddenNames = nullptr);
 
     void registerLayers(const Vector<CascadeLayerName>&);
     void pushCascadeLayer(const CascadeLayerName&);
@@ -70,6 +72,24 @@ private:
     CSSSelectorList resolvedSelectorListWithNesting(const StyleRuleWithNesting&) const;
     CSSSelectorList selectorListForNestedDeclarations() const;
     void addNestedRules(const CSSSelectorList& parentSelectorList, const Vector<Ref<StyleRuleBase>>&);
+
+    void addStyleRuleWithHiddenNames(const StyleRule&);
+    void addPrivateRule(StyleRulePrivate&);
+    enum class IsMixinBody : bool { No, Yes };
+    class PrivateScopeForRules {
+    public:
+        PrivateScopeForRules(RuleSetBuilder&, const Vector<Ref<StyleRuleBase>>&, IsMixinBody = IsMixinBody::No);
+        ~PrivateScopeForRules();
+
+    private:
+        RuleSetBuilder& m_builder;
+        std::optional<size_t> m_previousPrivateScope;
+        size_t m_privateScopeCount;
+    };
+    void enterPrivateScope(const Vector<Ref<StyleRuleBase>>&, IsMixinBody);
+    AtomString hiddenPrivatePropertyName(const AtomString&) const;
+    RefPtr<StyleProperties> renamePrivateProperties(const StyleProperties&) const;
+    Ref<const StyleRuleContainer> containerRuleWithHiddenNames(const StyleRuleContainer&) const;
 
     void collectMixins(const StyleRuleBase&);
     void applyMixin(const StyleRuleApply&);
@@ -88,6 +108,7 @@ private:
             Box<const MQ::MediaQueryList> queries;
             Vector<size_t> affectedRulePositions { };
             HashSet<Ref<const StyleRule>> affectedRules { };
+            bool hasResolverMutatingRules { false };
         };
         Vector<DynamicContext> dynamicContextStack { };
 
@@ -97,6 +118,8 @@ private:
         bool pushAndEvaluate(const Box<const MQ::MediaQueryList>&);
         void pop(const Box<const MQ::MediaQueryList>&);
         void addRuleIfNeeded(const RuleData&);
+        // Returns whether the dynamic media queries of the rule match.
+        bool addResolverMutatingRule();
     };
 
     const RefPtr<RuleSet> m_ruleSet;
@@ -130,10 +153,18 @@ private:
     struct MixinApplication {
         Ref<const StyleRuleMixin> mixin;
         Ref<const StyleRuleApply> applyRule;
+        std::optional<size_t> privateScopeOfApplyRule;
     };
     Vector<MixinApplication> m_mixinApplicationStack;
     unsigned m_mixinApplicationCount { 0 };
     unsigned m_mixinApplicationCost { 0 };
+
+    // https://drafts.csswg.org/css-mixins/#private
+    // The private property names visible in the rules of each private scope, including the ones of the scopes containing it,
+    // mapped to their hidden names. The innermost scope is the last one.
+    Vector<HashMap<AtomString, AtomString>> m_privateScopes;
+    std::optional<size_t> m_currentPrivateScope;
+    bool m_isInPrivateRule { false };
 
     // Set when this builder only collects the mixins and the cascade layers for registerMixins().
     bool m_isCollectingMixins { false };

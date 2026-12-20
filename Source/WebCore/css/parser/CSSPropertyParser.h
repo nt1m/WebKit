@@ -82,5 +82,10 @@ WEBCORE_EXPORT CSSValueID cssValueKeywordID(StringView);
 // MARK: - Custom property name validation
 
 NODELETE bool isCustomPropertyName(StringView);
+// Private properties have hidden names, which start with "--" and U+0000. Only the style system makes them, since the CSS
+// tokenizer replaces U+0000.
+NODELETE bool isHiddenCustomPropertyName(StringView);
+// The CSSOM doesn't expose private properties, so it doesn't take their hidden names.
+NODELETE bool isExposedCustomPropertyName(StringView);
 
 } // namespace WebCore

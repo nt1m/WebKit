@@ -88,6 +88,61 @@ struct ClassifyBlockResult {
     bool hasEmptyTopLevelBraceBlock { false };
 };
 
+std::optional<CSSValueID> CSSSubstitutionParser::substitutionFunction(const CSSParserToken& token, const CSSParserContext& parserContext)
+{
+    if (token.type() != FunctionToken)
+        return std::nullopt;
+
+    auto isEnabled = [&] {
+        switch (token.functionId()) {
+        case CSSValueID::Var:
+        case CSSValueID::Env:
+        case CSSValueID::Attr:
+            return true;
+        case CSSValueID::Inherit:
+            return parserContext.cssInheritFunctionEnabled;
+        case CSSValueID::RandomItem:
+            return parserContext.cssRandomItemFunctionEnabled;
+        case CSSValueID::If:
+            return parserContext.cssIfFunctionEnabled;
+        case CSSValueID::Ident:
+            return parserContext.cssIdentFunctionEnabled;
+        case CSSValueID::InternalAutoBase:
+            return parserContext.cssInternalAutoBaseParsingEnabled;
+        default:
+            return false;
+        }
+    };
+    if (!isEnabled())
+        return std::nullopt;
+    return token.functionId();
+}
+
+static bool isValidSubstitutionFunctionArguments(CSSValueID function, CSSParserTokenRange arguments, const CSSParserContext& parserContext)
+{
+    switch (function) {
+    case CSSValueID::Var:
+        return isValidVariableReference(arguments, parserContext);
+    case CSSValueID::Env:
+        return isValidEnvReference(arguments, parserContext);
+    case CSSValueID::Inherit:
+        return isValidInheritReference(arguments, parserContext);
+    case CSSValueID::Attr:
+        return isValidAttrReference(arguments, parserContext);
+    case CSSValueID::RandomItem:
+        return isValidRandomItemReference(arguments, parserContext);
+    case CSSValueID::If:
+        return isValidIfReference(arguments, parserContext);
+    case CSSValueID::Ident:
+        return isValidIdentReference(arguments, parserContext);
+    case CSSValueID::InternalAutoBase:
+        return true;
+    default:
+        ASSERT_NOT_REACHED();
+        return false;
+    }
+}
+
 static std::optional<ClassifyBlockResult> classifyBlock(CSSParserTokenRange range, const CSSParserContext& parserContext)
 {
     struct ClassifyBlockState {
@@ -138,49 +193,9 @@ static std::optional<ClassifyBlockResult> classifyBlock(CSSParserTokenRange rang
             if (token.type() == LeftBraceToken && current.isTopLevelBlock && block.atEnd())
                 result.hasEmptyTopLevelBraceBlock = true;
 
-            if (token.functionId() == CSSValueID::Var) {
-                if (!isValidVariableReference(block, parserContext))
+            if (auto function = CSSSubstitutionParser::substitutionFunction(token, parserContext)) {
+                if (!isValidSubstitutionFunctionArguments(*function, block, parserContext))
                     return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::Env) {
-                if (!isValidEnvReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::Inherit && parserContext.cssInheritFunctionEnabled) {
-                if (!isValidInheritReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::Attr) {
-                if (!isValidAttrReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::RandomItem && parserContext.cssRandomItemFunctionEnabled) {
-                if (!isValidRandomItemReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::If && parserContext.cssIfFunctionEnabled) {
-                if (!isValidIfReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::Ident && parserContext.cssIdentFunctionEnabled) {
-                if (!isValidIdentReference(block, parserContext))
-                    return { };
-                result.hasSubstitutionFunctions = true;
-                continue;
-            }
-            if (token.functionId() == CSSValueID::InternalAutoBase && parserContext.cssInternalAutoBaseParsingEnabled) {
                 result.hasSubstitutionFunctions = true;
                 continue;
             }
@@ -438,6 +453,27 @@ bool isValidRandomItemReference(CSSParserTokenRange range, const CSSParserContex
     } while (CSSPropertyParserHelpers::consumeCommaIncludingWhitespace(range));
 
     return range.atEnd();
+}
+
+auto CSSSubstitutionParser::consumeIfArgumentsBranch(CSSParserTokenRange& range) -> IfArgumentsBranch
+{
+    // The condition excludes top-level colons, and top-level semicolons separate the branches.
+    auto conditionStart = range;
+    while (!range.atEnd() && range.peek().type() != ColonToken && range.peek().type() != SemicolonToken)
+        range.consumeComponentValue();
+    IfArgumentsBranch branch { conditionStart.rangeUntil(range), std::nullopt };
+
+    if (!range.atEnd() && range.peek().type() == ColonToken) {
+        range.consume();
+        auto valueStart = range;
+        while (!range.atEnd() && range.peek().type() != SemicolonToken)
+            range.consumeComponentValue();
+        branch.value = valueStart.rangeUntil(range);
+    }
+
+    if (!range.atEnd())
+        range.consume();
+    return branch;
 }
 
 // https://drafts.csswg.org/css-values-5/#funcdef-if

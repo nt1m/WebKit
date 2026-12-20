@@ -46,6 +46,7 @@
 #include "MutableCSSSelector.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleDocumentScope.h"
+#include "StylePrivateProperties.h"
 #include "StyleResolver.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
@@ -212,7 +213,7 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
         auto containerRule = uncheckedDowncast<StyleRuleContainer>(WTF::move(rule));
         auto previousContainerQueryIdentifier = m_currentContainerQueryIdentifier;
         if (m_ruleSet) {
-            m_ruleSet->m_containerQueries.append({ containerRule.copyRef(), previousContainerQueryIdentifier });
+            m_ruleSet->m_containerQueries.append({ containerRuleWithHiddenNames(containerRule), previousContainerQueryIdentifier });
             m_currentContainerQueryIdentifier = m_ruleSet->m_containerQueries.size();
         }
         addChildRules(containerRule->childRules());
@@ -245,17 +246,25 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
         return;
     }
 
+    case StyleRuleType::Property:
+        // "A @property rule inside of a @private rule [...] only applies to that private property."
+        if (m_isInPrivateRule && m_resolver) {
+            auto descriptor = uncheckedDowncast<StyleRuleProperty>(rule).descriptor();
+            descriptor.name = hiddenPrivatePropertyName(descriptor.name);
+            ASSERT(!descriptor.name.isNull());
+            rule = StyleRuleProperty::create(WTF::move(descriptor));
+        }
+        [[fallthrough]];
     case StyleRuleType::CounterStyle:
     case StyleRuleType::FontFace:
     case StyleRuleType::FontPaletteValues:
     case StyleRuleType::FontFeatureValues:
     case StyleRuleType::Keyframes:
-    case StyleRuleType::Property:
     case StyleRuleType::ViewTransition:
     case StyleRuleType::PositionTry:
     case StyleRuleType::EnvironmentMap:
         disallowDynamicMediaQueryEvaluationIfNeeded();
-        if (m_resolver)
+        if (m_resolver && m_mediaQueryCollector.addResolverMutatingRule())
             m_collectedResolverMutatingRules.append({ rule, m_currentCascadeLayerIdentifier });
         return;
 
@@ -307,7 +316,8 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
         return;
 
     case StyleRuleType::Private:
-        // FIXME: Add the private properties, and the cascade layers in the @private rule.
+        if (m_ruleSet)
+            addPrivateRule(uncheckedDowncast<StyleRulePrivate>(rule));
         return;
 
     case StyleRuleType::Import:
@@ -362,7 +372,7 @@ CSSSelectorList RuleSetBuilder::resolvedSelectorListWithNesting(const StyleRuleW
     return CSSSelectorParser::resolveNestingParent(rule.originalSelectorList(), parentResolvedSelectorList, parentIsScopeRule);
 }
 
-void RuleSetBuilder::addStyleRuleWithSelectorList(const CSSSelectorList& selectorList, const StyleRule& rule)
+void RuleSetBuilder::addStyleRuleWithSelectorList(const CSSSelectorList& selectorList, const StyleRule& rule, const StyleProperties* propertiesWithHiddenNames)
 {
     // Empty selector list are only valid in forgiving selector list inside some functional pseudo-class.
     // It should not happen here.
@@ -370,6 +380,10 @@ void RuleSetBuilder::addStyleRuleWithSelectorList(const CSSSelectorList& selecto
     unsigned selectorListIndex = 0;
     for (auto& selector : selectorList) {
         RuleData ruleData(rule, selectorList.indexOfSelector(selector), selectorListIndex++, m_ruleSet->ruleCount(), m_isStartingStyle);
+        if (propertiesWithHiddenNames) {
+            ruleData.setHasPropertiesWithHiddenNames();
+            m_ruleSet->m_propertiesWithHiddenNamesForRulePosition.add(ruleData.position(), *propertiesWithHiddenNames);
+        }
         m_mediaQueryCollector.addRuleIfNeeded(ruleData);
         m_ruleSet->addRule(WTF::move(ruleData), m_currentCascadeLayerIdentifier, m_currentContainerQueryIdentifier, m_currentScopeIdentifier, &m_featureCollectionContext);
     }
@@ -381,9 +395,9 @@ void RuleSetBuilder::addStyleRule(StyleRuleWithNesting& rule)
     if (rule.selectorList().isEmpty())
         rule.wrapperAdoptSelectorList(resolvedSelectorListWithNesting(rule));
 
-    const auto& selectorList = rule.selectorList();
-    addStyleRuleWithSelectorList(selectorList, rule);
-    addNestedRules(selectorList, rule.nestedRules());
+    PrivateScopeForRules privateScope { *this, rule.nestedRules() };
+    addStyleRuleWithHiddenNames(rule);
+    addNestedRules(rule.selectorList(), rule.nestedRules());
 }
 
 void RuleSetBuilder::addNestedRules(const CSSSelectorList& parentSelectorList, const Vector<Ref<StyleRuleBase>>& nestedRules)
@@ -405,7 +419,116 @@ void RuleSetBuilder::addStyleRule(StyleRuleNestedDeclarations& rule)
 {
     if (rule.selectorList().isEmpty())
         rule.wrapperAdoptSelectorList(selectorListForNestedDeclarations());
-    addStyleRuleWithSelectorList(rule.selectorList(), rule);
+    addStyleRuleWithHiddenNames(rule);
+}
+
+// The declarations of the rules where private properties are visible refer to them by their hidden names. The RuleSet has these
+// declarations, and the rules keep their own.
+void RuleSetBuilder::addStyleRuleWithHiddenNames(const StyleRule& rule)
+{
+    RefPtr propertiesWithHiddenNames = renamePrivateProperties(rule.properties());
+    addStyleRuleWithSelectorList(rule.selectorList(), rule, propertiesWithHiddenNames.get());
+}
+
+// https://drafts.csswg.org/css-mixins/#private
+// The custom properties of a @private rule are the private properties of the elements matching its parent style rule.
+void RuleSetBuilder::addPrivateRule(StyleRulePrivate& rule)
+{
+    bool isInMixinApplication = !m_mixinApplicationStack.isEmpty();
+    if (!rule.properties().isEmpty()) {
+        if (isInMixinApplication) {
+            // Each application of a mixin resolves the selectors against the rule applying it.
+            auto selectorList = selectorListForNestedDeclarations();
+            if (canAddCopyForMixinApplication(selectorList)) {
+                Ref appliedRule = rule.copyWithSelectorList(WTF::move(selectorList));
+                addStyleRuleWithHiddenNames(appliedRule);
+            }
+        } else {
+            // Like a nested declarations rule.
+            if (rule.selectorList().isEmpty())
+                rule.wrapperAdoptSelectorList(selectorListForNestedDeclarations());
+            addStyleRuleWithHiddenNames(rule);
+        }
+    }
+
+    SetForScope isInPrivateRule { m_isInPrivateRule, true };
+    addChildRules(rule.nestedRules());
+}
+
+RuleSetBuilder::PrivateScopeForRules::PrivateScopeForRules(RuleSetBuilder& builder, const Vector<Ref<StyleRuleBase>>& rules, IsMixinBody isMixinBody)
+    : m_builder(builder)
+    , m_previousPrivateScope(builder.m_currentPrivateScope)
+    , m_privateScopeCount(builder.m_privateScopes.size())
+{
+    builder.enterPrivateScope(rules, isMixinBody);
+}
+
+RuleSetBuilder::PrivateScopeForRules::~PrivateScopeForRules()
+{
+    m_builder.m_privateScopes.shrink(m_privateScopeCount);
+    m_builder.m_currentPrivateScope = m_previousPrivateScope;
+}
+
+// Enters the private scope of the rules of a style rule or of a mixin body, if they have private property names. The rules see
+// the private properties of the scopes containing them too.
+void RuleSetBuilder::enterPrivateScope(const Vector<Ref<StyleRuleBase>>& rules, IsMixinBody isMixinBody)
+{
+    // Only the cascade uses the hidden names. The RuleSets without a resolver are for invalidation, or for the user agent sheets,
+    // which have no private properties.
+    // FIXME: The private properties of the WebVTT sheets, whose RuleSets don't have a resolver either, aren't hidden.
+    if (!m_resolver)
+        return;
+
+    auto privateNames = privatePropertyNames(rules);
+    if (privateNames.names.isEmpty())
+        return;
+
+    // Private properties with the same name in different scopes are different properties. The key identifies the scope by its
+    // rules, so adding the same sheets again gives the same hidden names. Several sheets only share their rules when they are
+    // the same sheet, adopted in several tree scopes, since the StyleSheetContents with nested rules aren't cached.
+    StringBuilder key;
+    auto appendToKey = [&](PrivateScopeIdentifier identifier) {
+        if (!key.isEmpty())
+            key.append('.');
+        key.append(identifier);
+    };
+    // Each application of a mixin has its own private properties.
+    for (auto& application : m_mixinApplicationStack)
+        appendToKey(application.applyRule->privateScopeIdentifier());
+    if (isMixinBody == IsMixinBody::No)
+        appendToKey(*privateNames.firstPrivateRuleIdentifier);
+    auto privateScopeKey = key.toString();
+
+    auto hiddenNames = m_currentPrivateScope ? m_privateScopes[*m_currentPrivateScope] : HiddenPrivatePropertyNames { };
+    for (auto& name : privateNames.names)
+        hiddenNames.set(name, makeHiddenPrivatePropertyName(privateScopeKey, name));
+    m_privateScopes.append(WTF::move(hiddenNames));
+    m_currentPrivateScope = m_privateScopes.size() - 1;
+}
+
+AtomString RuleSetBuilder::hiddenPrivatePropertyName(const AtomString& name) const
+{
+    if (!m_currentPrivateScope)
+        return nullAtom();
+    return m_privateScopes[*m_currentPrivateScope].get(name);
+}
+
+RefPtr<StyleProperties> RuleSetBuilder::renamePrivateProperties(const StyleProperties& properties) const
+{
+    if (!m_currentPrivateScope)
+        return nullptr;
+    return Style::renamePrivateProperties(properties, m_privateScopes[*m_currentPrivateScope]);
+}
+
+// The style() queries of a @container rule where private properties are visible refer to them by their hidden names.
+Ref<const StyleRuleContainer> RuleSetBuilder::containerRuleWithHiddenNames(const StyleRuleContainer& rule) const
+{
+    if (m_currentPrivateScope) {
+        // The RuleSet only uses the query of the rule.
+        if (auto query = renamePrivatePropertyReferences(rule.containerQuery(), m_privateScopes[*m_currentPrivateScope]))
+            return StyleRuleContainer::create(WTF::move(*query), { });
+    }
+    return rule;
 }
 
 CSSSelectorList RuleSetBuilder::selectorListForNestedDeclarations() const
@@ -507,6 +630,7 @@ void RuleSetBuilder::collectMixins(const StyleRuleBase& rule)
 
     // The cascade layers in these rules are registered in the same order as when the rules are added.
     case StyleRuleType::StyleWithNesting:
+    case StyleRuleType::Private:
         addChildRules(uncheckedDowncast<StyleRuleWithNesting>(rule).nestedRules());
         return;
 
@@ -551,8 +675,13 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
     ++m_mixinApplicationCount;
 
     // "The @apply rule applies the mixin [...], causing it to substitute into the rule in place of the @apply rule itself."
-    m_mixinApplicationStack.append({ mixin.releaseNonNull(), applyRule });
-    addChildRules(m_mixinApplicationStack.last().mixin->childRules());
+    m_mixinApplicationStack.append({ mixin.releaseNonNull(), applyRule, m_currentPrivateScope });
+    auto& mixinBody = m_mixinApplicationStack.last().mixin->childRules();
+    {
+        // The mixin body has its own private properties, and sees the ones of the rule applying it.
+        PrivateScopeForRules privateScope { *this, mixinBody, IsMixinBody::Yes };
+        addChildRules(mixinBody);
+    }
     m_mixinApplicationStack.removeLast();
 }
 
@@ -564,8 +693,16 @@ void RuleSetBuilder::addMixinContents(const StyleRuleContents& contentsRule)
 
     // "If the @apply rule invoking the mixin passed a contents block, the @contents is replaced with the contents block [...]
     // Otherwise, the @contents rule is replaced with its fallback block."
-    Ref applyRule = m_mixinApplicationStack.last().applyRule;
-    addChildRules(applyRule->hasContentsBlock() ? applyRule->childRules() : contentsRule.childRules());
+    auto& application = m_mixinApplicationStack.last();
+    Ref applyRule = application.applyRule;
+    if (!applyRule->hasContentsBlock()) {
+        addChildRules(contentsRule.childRules());
+        return;
+    }
+    // Unlike the fallback block, the contents block is in the private scope of the rule applying the mixin.
+    // https://github.com/w3c/csswg-drafts/issues/12631
+    SetForScope privateScope { m_currentPrivateScope, application.privateScopeOfApplyRule };
+    addChildRules(applyRule->childRules());
 }
 
 // Each application of a mixin resolves the selectors of the mixin body against the rule applying the mixin, so it adds rules
@@ -578,7 +715,7 @@ void RuleSetBuilder::addAppliedMixinRule(const StyleRule& rule)
         if (!canAddCopyForMixinApplication(selectorList))
             return;
         Ref appliedRule = rule.copyWithSelectorList(WTF::move(selectorList));
-        addStyleRuleWithSelectorList(appliedRule->selectorList(), appliedRule);
+        addStyleRuleWithHiddenNames(appliedRule);
         return;
     }
 
@@ -587,11 +724,12 @@ void RuleSetBuilder::addAppliedMixinRule(const StyleRule& rule)
         return;
 
     auto& styleRule = uncheckedDowncast<StyleRuleWithNesting>(rule);
+    PrivateScopeForRules privateScope { *this, styleRule.nestedRules() };
     auto selectorList = resolvedSelectorListWithNesting(styleRule);
     if (!canAddCopyForMixinApplication(selectorList))
         return;
     Ref appliedRule = styleRule.copyWithSelectorList(WTF::move(selectorList));
-    addStyleRuleWithSelectorList(appliedRule->selectorList(), appliedRule);
+    addStyleRuleWithHiddenNames(appliedRule);
     addNestedRules(appliedRule->selectorList(), styleRule.nestedRules());
 }
 
@@ -766,6 +904,8 @@ void RuleSetBuilder::addMutatingRulesToResolver()
             [&](StyleRuleProperty& styleRuleProperty) {
                 // "A @property is invalid if it occurs in a stylesheet inside of a shadow tree, and must be ignored."
                 // https://drafts.css-houdini.org/css-properties-values-api/#at-property-rule
+                // FIXME: The spec now allows @property in shadow trees, which would register the private properties there too.
+                // https://github.com/w3c/css-houdini-drafts/pull/1085
                 if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
                     return;
                 auto& registry = document->styleScope().customPropertyRegistry();
@@ -846,22 +986,44 @@ void RuleSetBuilder::MediaQueryCollector::pop(const Box<const MQ::MediaQueryList
     if (dynamicContextStack.isEmpty() || dynamicContextStack.last().queries.get() != mediaQueries.get())
         return;
 
-    if (!dynamicContextStack.last().affectedRulePositions.isEmpty() || !collectDynamic) {
-        RuleSet::DynamicMediaQueryRules rules;
-        rules.mediaQueries = WTF::map(dynamicContextStack, [](auto& context) {
+    auto contextQueries = [&] {
+        return WTF::map(dynamicContextStack, [](auto& context) {
             return context.queries;
         });
+    };
+
+    auto& context = dynamicContextStack.last();
+    if (!context.affectedRulePositions.isEmpty() || !collectDynamic) {
+        RuleSet::DynamicMediaQueryRules rules;
+        rules.mediaQueries = contextQueries();
 
         if (collectDynamic) {
-            rules.affectedRulePositions.appendVector(dynamicContextStack.last().affectedRulePositions);
-            rules.affectedRules = copyToVector(dynamicContextStack.last().affectedRules);
+            rules.affectedRulePositions.appendVector(context.affectedRulePositions);
+            rules.affectedRules = copyToVector(context.affectedRules);
         } else
             rules.requiresFullReset = true;
 
         dynamicMediaQueryRules.append(WTF::move(rules));
     }
 
+    // The other rules in the queries are still enabled and disabled without a reset.
+    if (context.hasResolverMutatingRules)
+        dynamicMediaQueryRules.append({ .mediaQueries = contextQueries(), .requiresFullReset = true });
+
     dynamicContextStack.removeLast();
+}
+
+// The dynamic evaluation scanner doesn't see the resolver mutating rules in style rules, like @property in @private, or the ones that
+// mixins add. They are only collected if their dynamic media queries match, and a change of the queries resets the resolver.
+bool RuleSetBuilder::MediaQueryCollector::addResolverMutatingRule()
+{
+    if (!collectDynamic || dynamicContextStack.isEmpty())
+        return true;
+
+    dynamicContextStack.last().hasResolverMutatingRules = true;
+    return std::ranges::all_of(dynamicContextStack, [&](auto& context) {
+        return evaluator.evaluate(*context.queries);
+    });
 }
 
 void RuleSetBuilder::MediaQueryCollector::addRuleIfNeeded(const RuleData& ruleData)

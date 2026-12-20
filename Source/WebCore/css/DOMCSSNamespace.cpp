@@ -53,7 +53,7 @@ bool DOMCSSNamespace::supports(Document& document, const String& property, const
 
     auto propertyNameWithoutWhitespace = property;
     CSSPropertyID propertyID = cssPropertyID(propertyNameWithoutWhitespace);
-    if (propertyID == CSSPropertyID::Invalid && isCustomPropertyName(propertyNameWithoutWhitespace)) {
+    if (propertyID == CSSPropertyID::Invalid && isExposedCustomPropertyName(propertyNameWithoutWhitespace)) {
         auto dummyStyle = MutableStyleProperties::create();
         return CSSParser::parseCustomPropertyValue(dummyStyle, AtomString { propertyNameWithoutWhitespace }, value, IsImportant::No, parserContext) != CSSParser::ParseResult::Error;
     }

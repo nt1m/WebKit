@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<title>CSS @private: style() queries of @container</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#style-container">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .container {
+    --x: red;
+  }
+  .child {
+    color: red;
+  }
+  #plain {
+    @private { --x: green; }
+    @container style(--x: green) {
+      .child { color: green; }
+    }
+  }
+  #boolean {
+    @private { --x: green; }
+    @container style(--x) {
+      .child { color: green; }
+    }
+  }
+  #range {
+    @private { --n: 10; }
+    @container style(5 < --n) {
+      .child { color: green; }
+    }
+  }
+  #plain-value {
+    --y: --x;
+    @private { --x: green; }
+    @container style(--y: --x) {
+      .child { color: green; }
+    }
+  }
+  @mixin --m {
+    @private { --x: green; }
+    @container style(--x: green) {
+      .child { color: green; }
+    }
+  }
+  #mixin {
+    @apply --m;
+  }
+</style>
+<div class="container" id="plain"><div class="child"></div></div>
+<div class="container" id="boolean"><div class="child"></div></div>
+<div class="container" id="range"><div class="child"></div></div>
+<div class="container" id="mixin"><div class="child"></div></div>
+<div class="container" id="plain-value"><div class="child"></div></div>
+<script>
+  for (const id of ['plain', 'boolean', 'range', 'mixin']) {
+    test(() => {
+      const child = document.querySelector(`#${id} > .child`);
+      assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+    }, `The style() query of a nested @container refers to the private property (${id})`);
+  }
+
+  test(() => {
+    const child = document.querySelector('#plain-value > .child');
+    assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+  }, 'The value of a style() feature of a nested @container is not a reference to the private property');
+</script>

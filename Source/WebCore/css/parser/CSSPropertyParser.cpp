@@ -206,6 +206,16 @@ bool isCustomPropertyName(StringView propertyName)
     return propertyName.length() > 2 && propertyName.codeUnitAt(0) == '-' && propertyName.codeUnitAt(1) == '-';
 }
 
+bool isHiddenCustomPropertyName(StringView propertyName)
+{
+    return isCustomPropertyName(propertyName) && !propertyName.codeUnitAt(2);
+}
+
+bool isExposedCustomPropertyName(StringView propertyName)
+{
+    return isCustomPropertyName(propertyName) && propertyName.codeUnitAt(2);
+}
+
 // MARK: - CSS-wide keyword value consumer
 
 static RefPtr<CSSValue> consumeCSSWideKeywordValue(CSSParserTokenRange& range)

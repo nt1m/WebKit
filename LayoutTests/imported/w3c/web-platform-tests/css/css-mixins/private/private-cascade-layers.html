@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<title>CSS @private: cascade layers</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<link rel="help" href="https://drafts.csswg.org/css-cascade-5/#layer-ordering">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  /* Declares the layer b first, so that b is weaker than a. */
+  .unused {
+    @private {
+      @layer b {
+        --x: 1px;
+      }
+    }
+  }
+  @layer a {
+    #layers { color: green; }
+    @mixin --m { background-color: green; }
+  }
+  @layer b {
+    #layers { color: red; }
+    @mixin --m { background-color: red; }
+  }
+  #layers { @apply --m; }
+
+  #private-in-layer {
+    @layer b {
+      @private { --y: red; }
+    }
+    @layer a {
+      @private { --y: green; }
+    }
+    color: var(--y, blue);
+  }
+</style>
+<div id="layers"></div>
+<div id="private-in-layer"></div>
+<script>
+  test(() => {
+    const style = getComputedStyle(document.getElementById('layers'));
+    assert_equals(style.color, 'rgb(0, 128, 0)');
+    assert_equals(style.backgroundColor, 'rgb(0, 128, 0)');
+  }, 'A @layer rule in a @private rule orders the cascade layers');
+
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById('private-in-layer')).color, 'rgb(0, 128, 0)');
+  }, 'The private properties of a @private rule are in its cascade layer');
+</script>

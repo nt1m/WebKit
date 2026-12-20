@@ -366,7 +366,7 @@ ExceptionOr<void> PropertySetCSSStyleProperties::setCssText(const String& text)
 
 RefPtr<DeprecatedCSSOMValue> PropertySetCSSStyleProperties::getPropertyCSSValue(const String& propertyName)
 {
-    if (isCustomPropertyName(propertyName)) {
+    if (isExposedCustomPropertyName(propertyName)) {
         RefPtr<CSSValue> value = protect(m_propertySet)->getCustomPropertyCSSValue(propertyName);
         if (!value)
             return nullptr;
@@ -381,7 +381,7 @@ RefPtr<DeprecatedCSSOMValue> PropertySetCSSStyleProperties::getPropertyCSSValue(
 
 String PropertySetCSSStyleProperties::getPropertyValue(const String& propertyName)
 {
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         return protect(m_propertySet)->getCustomPropertyValue(propertyName);
 
     CSSPropertyID propertyID = cssPropertyID(propertyName);
@@ -392,7 +392,7 @@ String PropertySetCSSStyleProperties::getPropertyValue(const String& propertyNam
 
 String PropertySetCSSStyleProperties::getPropertyPriority(const String& propertyName)
 {
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         return protect(m_propertySet)->customPropertyIsImportant(propertyName) ? "important"_s : emptyString();
 
     CSSPropertyID propertyID = cssPropertyID(propertyName);
@@ -419,17 +419,21 @@ ExceptionOr<void> PropertySetCSSStyleProperties::setProperty(const String& prope
     StyleAttributeMutationScope mutationScope { parentElement() };
 
     CSSPropertyID propertyID = cssPropertyID(propertyName);
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         propertyID = CSSPropertyID::Custom;
 
     if (!isExposed(propertyID))
         return { };
 
-    if (!willMutate())
-        return { };
-
     bool important = equalLettersIgnoringASCIICase(priority, "important"_s);
     if (!important && !priority.isEmpty())
+        return { };
+
+    // !important is invalid in @private rules, even from the CSSOM: https://github.com/w3c/csswg-drafts/issues/14212
+    if (important && !value.isEmpty() && cssParserContext()->enclosingRuleType == StyleRuleType::Private)
+        return { };
+
+    if (!willMutate())
         return { };
 
     bool changed;
@@ -453,7 +457,7 @@ ExceptionOr<String> PropertySetCSSStyleProperties::removeProperty(const String& 
 {
     StyleAttributeMutationScope mutationScope { parentElement() };
     CSSPropertyID propertyID = cssPropertyID(propertyName);
-    if (isCustomPropertyName(propertyName))
+    if (isExposedCustomPropertyName(propertyName))
         propertyID = CSSPropertyID::Custom;
     if (!isExposed(propertyID))
         return String();

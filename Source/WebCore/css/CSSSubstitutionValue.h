@@ -56,6 +56,9 @@ public:
     static Ref<CSSSubstitutionValue> create(Ref<CSSVariableData>&&);
     ~CSSSubstitutionValue();
 
+    // A value with other tokens, which keeps the namespaces for attr().
+    Ref<CSSSubstitutionValue> copyWithData(Ref<CSSVariableData>&&) const;
+
     bool equals(const CSSSubstitutionValue&) const;
     String customCSSText(const CSS::SerializationContext&) const;
 

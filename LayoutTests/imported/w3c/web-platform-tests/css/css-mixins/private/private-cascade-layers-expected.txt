@@ -1,0 +1,4 @@
+
+PASS A @layer rule in a @private rule orders the cascade layers
+PASS The private properties of a @private rule are in its cascade layer
+

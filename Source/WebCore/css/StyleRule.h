@@ -33,6 +33,7 @@
 #include <map>
 #include <wtf/FixedVector.h>
 #include <wtf/NoVirtualDestructorBase.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TypeCasts.h>
@@ -219,6 +220,12 @@ private:
     StyleRuleNestedDeclarations(const StyleRuleNestedDeclarations&) = default;
 };
 
+// Identifies a @private or @apply rule in the hidden names of the private properties. A copy of the rule is a different rule,
+// with its own identifier.
+// https://drafts.csswg.org/css-mixins/#private
+enum class PrivateScopeIdentifierType { };
+using PrivateScopeIdentifier = AtomicObjectIdentifier<PrivateScopeIdentifierType>;
+
 // A @private rule has the custom properties of the elements matching its parent style rule, and no selector.
 // It is a StyleRuleWithNesting so that CSSPrivateRule can be a CSSStyleRule.
 // https://drafts.csswg.org/css-mixins/#private
@@ -229,11 +236,15 @@ public:
     static Ref<StyleRulePrivate> create(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&& nestedRules);
     Ref<StyleRulePrivate> copy() const { return adoptRef(*new StyleRulePrivate(*this)); }
 
+    PrivateScopeIdentifier privateScopeIdentifier() const { return m_privateScopeIdentifier; }
+
     String debugDescription() const;
 
 private:
     StyleRulePrivate(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&&);
-    StyleRulePrivate(const StyleRulePrivate&) = default;
+    StyleRulePrivate(const StyleRulePrivate&);
+
+    const PrivateScopeIdentifier m_privateScopeIdentifier { PrivateScopeIdentifier::generate() };
 };
 
 class StyleRuleFontFace final : public StyleRuleBase {

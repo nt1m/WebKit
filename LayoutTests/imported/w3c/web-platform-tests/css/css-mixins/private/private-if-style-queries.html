@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<title>CSS @private: style() queries in if()</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#if-notation">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #target {
+    --x: red;
+    --n: 1;
+    --y: --x;
+  }
+  #target {
+    @private {
+      --x: green;
+      --n: 10;
+    }
+    --plain: if(style(--x: green): green; else: red);
+    --boolean: if(style(--x): green; else: red);
+    --nested: if(style((--x: green) and (--x)): green; else: red);
+    --not: if(style(not (--x: red)): green; else: red);
+    --range: if(style(--n > 5): green; else: red);
+    --range-operand: if(style(5 < --n): green; else: red);
+    --value: if(style(--y: --x): green; else: red);
+    --var: if(style(--x: var(--x)): green; else: red);
+    --fallback: var(--undefined, style(--x));
+    --if-value: if(style(--x): style(--x));
+  }
+</style>
+<div id="target"></div>
+<script>
+  const style = getComputedStyle(document.getElementById('target'));
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--plain'), 'green');
+  }, 'A plain style() feature refers to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--boolean'), 'green');
+  }, 'A boolean style() feature refers to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--nested'), 'green');
+  }, 'The style() features in parentheses refer to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--not'), 'green');
+  }, 'A negated style() feature refers to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--range'), 'green');
+    assert_equals(style.getPropertyValue('--range-operand'), 'green');
+  }, 'The custom properties of a style() range refer to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--value'), 'green');
+  }, 'The value of a style() feature is not a reference to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--var'), 'green');
+  }, 'A var() in the value of a style() feature refers to the private property');
+
+  test(() => {
+    assert_equals(style.getPropertyValue('--fallback'), 'style(--x)');
+    assert_equals(style.getPropertyValue('--if-value'), 'style(--x)');
+  }, 'A style() function that is not a condition of if() is not a reference');
+</script>

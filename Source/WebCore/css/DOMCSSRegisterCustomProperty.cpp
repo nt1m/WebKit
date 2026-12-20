@@ -45,7 +45,7 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(DOMCSSRegisterCustomProperty);
 
 ExceptionOr<void> DOMCSSRegisterCustomProperty::registerProperty(Document& document, const DOMCSSCustomPropertyDescriptor& descriptor)
 {
-    if (!isCustomPropertyName(descriptor.name))
+    if (!isExposedCustomPropertyName(descriptor.name))
         return Exception { ExceptionCode::SyntaxError, "The name of this property is not a custom property name."_s };
 
     auto syntax = CSSCustomPropertySyntax::parse(descriptor.syntax);

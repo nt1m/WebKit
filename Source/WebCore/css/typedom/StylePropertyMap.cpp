@@ -98,7 +98,7 @@ static std::optional<Exception> checkAssociatedProperties(const auto& property, 
 // https://drafts.css-houdini.org/css-typed-om/#dom-stylepropertymap-set
 ExceptionOr<void> StylePropertyMap::set(Document& document, const AtomString& property, FixedVector<Variant<Ref<CSSStyleValue>, String>>&& values)
 {
-    if (isCustomPropertyName(property)) {
+    if (isExposedCustomPropertyName(property)) {
         if (auto exception = checkAssociatedProperties(property, values))
             return { WTF::move(*exception) };
 
@@ -180,7 +180,7 @@ ExceptionOr<void> StylePropertyMap::append(Document& document, const AtomString&
         return { };
 
     // NOTE: This check exists to provide a nicer error message. Strictly following the spec steps, a custom property would fail in step 3, as custom properties do not qualify as list-valued properties.
-    if (isCustomPropertyName(property))
+    if (isExposedCustomPropertyName(property))
         return Exception { ExceptionCode::TypeError, "Cannot append to custom properties"_s };
 
     auto propertyID = cssPropertyID(property);
@@ -228,7 +228,7 @@ ExceptionOr<void> StylePropertyMap::append(Document& document, const AtomString&
 // https://drafts.css-houdini.org/css-typed-om/#dom-stylepropertymap-delete
 ExceptionOr<void> StylePropertyMap::remove(Document& document, const AtomString& property)
 {
-    if (isCustomPropertyName(property)) {
+    if (isExposedCustomPropertyName(property)) {
         removeCustomProperty(property);
         return { };
     }

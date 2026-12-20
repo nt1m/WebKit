@@ -1,0 +1,3 @@
+
+PASS A private property does not expose transitions
+

@@ -31,6 +31,7 @@
 #include "AnimationTriggersController.h"
 #include "CSSAnimation.h"
 #include "CSSCustomPropertyValue.h"
+#include "CSSPropertyParser.h"
 #include "CSSTransition.h"
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
@@ -874,7 +875,8 @@ void Styleable::updateCSSTransitions(const Style::ComputedStyle& currentStyle, c
 
             customPropertyData.forEach([&](auto& customPropertyAndValuePair) {
                 auto [customProperty, customPropertyValue] = customPropertyAndValuePair;
-                if (customPropertyValue->isAnimatable())
+                // FIXME: Transition the private properties without exposing their hidden names on the transitions.
+                if (customPropertyValue->isAnimatable() && !isHiddenCustomPropertyName(customProperty))
                     transitionCustomProperties.add(customProperty);
                 return IterationStatus::Continue;
             });

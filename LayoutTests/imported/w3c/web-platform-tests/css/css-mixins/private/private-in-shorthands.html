@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<title>CSS @private: references in shorthands</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #border {
+    @private { --color: green; }
+    border: 5px solid var(--color, red);
+  }
+  #margin {
+    @private { --size: 7px; }
+    margin: var(--size) 1px;
+  }
+  @mixin --padding(--size) {
+    padding: var(--size) 3px;
+  }
+  #padding {
+    @apply --padding(2px);
+  }
+</style>
+<div id="border"></div>
+<div id="margin"></div>
+<div id="padding"></div>
+<script>
+  test(() => {
+    const style = getComputedStyle(document.getElementById('border'));
+    assert_equals(style.borderTopColor, 'rgb(0, 128, 0)');
+    assert_equals(style.borderLeftColor, 'rgb(0, 128, 0)');
+    assert_equals(style.borderTopWidth, '5px');
+  }, 'A private property in a shorthand applies to all its longhands');
+
+  test(() => {
+    const style = getComputedStyle(document.getElementById('margin'));
+    assert_equals(style.marginTop, '7px');
+    assert_equals(style.marginBottom, '7px');
+    assert_equals(style.marginLeft, '1px');
+    assert_equals(style.marginRight, '1px');
+  }, 'A shorthand referencing a private property keeps its other values');
+
+  test(() => {
+    const style = getComputedStyle(document.getElementById('padding'));
+    assert_equals(style.paddingTop, '2px');
+    assert_equals(style.paddingLeft, '3px');
+  }, 'A shorthand in a mixin referencing a parameter keeps its other values');
+</script>

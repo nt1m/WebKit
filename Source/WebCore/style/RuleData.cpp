@@ -205,6 +205,7 @@ RuleData::RuleData(const StyleRule& styleRule, unsigned selectorIndex, unsigned 
     , m_isEnabled(true)
     , m_pseudoElementBoxGeneration(std::to_underlying(computePseudoElementBoxGeneration(selector(), styleRule.properties())))
     , m_position(position)
+    , m_hasPropertiesWithHiddenNames(false)
     , m_descendantSelectorIdentifierHashes(SelectorFilter::collectHashes(selector()))
 {
     ASSERT(m_position == position);

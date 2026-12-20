@@ -426,6 +426,11 @@ StyleRulePrivate::StyleRulePrivate(Ref<StyleProperties>&& properties, bool hasDo
     setType(StyleRuleType::Private);
 }
 
+StyleRulePrivate::StyleRulePrivate(const StyleRulePrivate& other)
+    : StyleRuleWithNesting(other)
+{
+}
+
 String StyleRuleNestedDeclarations::debugDescription() const
 {
     return makeString("StyleRuleNestedDeclarations ["_s, protect(properties())->asText(CSS::defaultSerializationContext()), ']');
@@ -700,10 +705,6 @@ Ref<StyleRuleNamespace> StyleRuleNamespace::create(const AtomString& prefix, con
 void StyleRuleBase::invalidateResolvedSelectorListRecursively()
 {
     switchOnType(*this,
-        [](StyleRulePrivate& rule) {
-            for (Ref child : rule.nestedRules())
-                child->invalidateResolvedSelectorListRecursively();
-        },
         [](StyleRuleWithNesting& rule) {
             rule.adoptSelectorList({ });
             for (Ref child : rule.nestedRules())

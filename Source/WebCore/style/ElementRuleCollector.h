@@ -143,6 +143,8 @@ private:
     const SelectorChecker::Mode m_mode { SelectorChecker::Mode::ResolvingStyle };
 
     Vector<MatchedRule, 64> m_matchedRules;
+    // The declarations with hidden names that the RuleSets have for some of the matched rules.
+    HashMap<const RuleData*, Ref<const StyleProperties>> m_propertiesWithHiddenNames;
     size_t m_matchedRuleTransferIndex { 0 };
 
     // Output.

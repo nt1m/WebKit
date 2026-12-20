@@ -109,7 +109,7 @@ CSSPropertyID PropertySetCSSDescriptors::resolvePropertyName(const String& prope
 // https://drafts.csswg.org/css-mixins-1/#local-variables
 bool PropertySetCSSDescriptors::isLocalVariableName(const String& propertyName) const
 {
-    return styleDeclarationType() == StyleDeclarationType::Function && isCustomPropertyName(propertyName);
+    return styleDeclarationType() == StyleDeclarationType::Function && isExposedCustomPropertyName(propertyName);
 }
 
 RefPtr<DeprecatedCSSOMValue> PropertySetCSSDescriptors::getPropertyCSSValue(const String& propertyName)

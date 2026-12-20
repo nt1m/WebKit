@@ -63,7 +63,12 @@ StyleRuleApply::StyleRuleApply(StyleRuleType type, const AtomString& name, Fixed
 {
 }
 
-StyleRuleApply::StyleRuleApply(const StyleRuleApply&) = default;
+StyleRuleApply::StyleRuleApply(const StyleRuleApply& other)
+    : StyleRuleGroup(other)
+    , m_name(other.m_name)
+    , m_arguments(other.m_arguments)
+{
+}
 
 Ref<StyleRuleContents> StyleRuleContents::createStatement()
 {

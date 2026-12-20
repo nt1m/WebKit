@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>CSS @private: changing the selector of the parent rule</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<link rel="help" href="https://drafts.csswg.org/cssom-1/#dom-cssstylerule-selectortext">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .a {
+    @private { --x: green; }
+    & > .child { color: var(--x, red); }
+  }
+</style>
+<div class="a"><div class="child" id="a-child"></div></div>
+<div class="b"><div class="child" id="b-child"></div></div>
+<script>
+  test(() => {
+    const aChild = document.getElementById('a-child');
+    const bChild = document.getElementById('b-child');
+    assert_equals(getComputedStyle(aChild).color, 'rgb(0, 128, 0)');
+    assert_equals(getComputedStyle(bChild).color, 'rgb(0, 0, 0)');
+
+    document.styleSheets[0].cssRules[0].selectorText = '.b';
+    assert_equals(getComputedStyle(aChild).color, 'rgb(0, 0, 0)');
+    assert_equals(getComputedStyle(bChild).color, 'rgb(0, 128, 0)');
+  }, 'The private properties of a rule are on the elements matching its new selector');
+</script>

@@ -1,0 +1,10 @@
+
+PASS A plain style() feature refers to the private property
+PASS A boolean style() feature refers to the private property
+PASS The style() features in parentheses refer to the private property
+PASS A negated style() feature refers to the private property
+PASS The custom properties of a style() range refer to the private property
+PASS The value of a style() feature is not a reference to the private property
+PASS A var() in the value of a style() feature refers to the private property
+PASS A style() function that is not a condition of if() is not a reference
+

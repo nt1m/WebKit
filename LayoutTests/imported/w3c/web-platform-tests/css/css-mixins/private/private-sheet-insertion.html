@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS @private: inserting a style sheet</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="private">
+  .parent {
+    @private { --x: green; }
+    & > .child { color: var(--x, red); }
+  }
+</style>
+<div class="parent"><div class="child" id="child"></div></div>
+<div id="other"></div>
+<script>
+  test(() => {
+    const child = document.getElementById('child');
+    assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+
+    const style = document.createElement('style');
+    style.textContent = '#other { color: green; }';
+    document.head.insertBefore(style, document.getElementById('private'));
+    assert_equals(getComputedStyle(document.getElementById('other')).color, 'rgb(0, 128, 0)');
+    assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+
+    document.querySelector('.parent').append(document.createElement('div'));
+    const newChild = document.querySelector('.parent > div:last-child');
+    newChild.className = 'child';
+    assert_equals(getComputedStyle(newChild).color, 'rgb(0, 128, 0)');
+    style.remove();
+  }, 'The private properties keep working when a sheet is inserted before their sheet');
+</script>

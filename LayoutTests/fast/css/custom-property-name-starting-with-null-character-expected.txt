@@ -1,0 +1,8 @@
+
+PASS The CSSOM does not set custom properties with hidden names
+PASS Custom properties with hidden names cannot be registered
+PASS CSS.supports() does not take hidden names
+PASS Typed OM does not take hidden names
+PASS ident() does not make hidden names
+PASS Keyframes do not take hidden names
+

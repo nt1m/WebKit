@@ -62,7 +62,7 @@ ExceptionOr<MainThreadStylePropertyMapReadOnly::CSSStyleValueOrUndefined> MainTh
     if (!document)
         return { std::monostate { } };
 
-    if (isCustomPropertyName(property)) {
+    if (isExposedCustomPropertyName(property)) {
         if (RefPtr value = reifyValue(*document, customPropertyValue(property), property))
             return { value.releaseNonNull() };
 
@@ -93,7 +93,7 @@ ExceptionOr<Vector<RefPtr<CSSStyleValue>>> MainThreadStylePropertyMapReadOnly::g
     if (!document)
         return Vector<RefPtr<CSSStyleValue>> { };
 
-    if (isCustomPropertyName(property))
+    if (isExposedCustomPropertyName(property))
         return reifyValueToVector(*document, customPropertyValue(property), AtomString { property });
 
     auto propertyID = cssPropertyID(property);

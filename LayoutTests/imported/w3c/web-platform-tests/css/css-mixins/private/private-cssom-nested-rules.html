@@ -23,6 +23,13 @@
   }, 'The nested declarations of a @private rule only allow custom properties without !important');
 
   test(() => {
+    const privateRule = getPrivateRule('.a { @private { --a: 1; @media screen { --b: 2; } --c: 3; } }');
+    const declarations = privateRule.cssRules[1];
+    declarations.style.setProperty('--c', '', 'important');
+    assert_equals(declarations.style.cssText, '');
+  }, 'setProperty() with an empty value and the important priority removes a declaration of a @private rule');
+
+  test(() => {
     const privateRule = getPrivateRule('.a { @private { @media screen { --b: 2; } } }');
     const declarations = privateRule.cssRules[0].cssRules[0];
     declarations.style.cssText = 'color: blue; --e: 5 !important; --f: 6';

@@ -1,5 +1,6 @@
 
-FAIL The nested declarations of a @private rule only allow custom properties without !important assert_equals: expected "--c: 3; --e: 5;" but got "--c: 3; --d: 4 !important; --e: 5;"
+PASS The nested declarations of a @private rule only allow custom properties without !important
+PASS setProperty() with an empty value and the important priority removes a declaration of a @private rule
 PASS The declarations in a nested group rule of a @private rule only allow custom properties without !important
 PASS Rules can be inserted into a nested group rule of a @private rule with its restrictions
 PASS A @scope rule in a @private rule has its restrictions

@@ -1047,7 +1047,12 @@ bool SubstitutionResolver::substituteIdentFunction(CSSParserTokenRange range, Ve
     if (builder.isEmpty())
         return false;
 
-    m_intermediateTokenStrings.append(builder.toString());
+    // Only the style system makes the hidden names of the private properties, which an attribute value could spell.
+    auto identifier = builder.toString();
+    if (isHiddenCustomPropertyName(identifier))
+        return false;
+
+    m_intermediateTokenStrings.append(WTF::move(identifier));
     tokens.append(CSSParserToken(IdentToken, StringView { m_intermediateTokenStrings.last() }));
     return true;
 }
@@ -1147,39 +1152,23 @@ auto SubstitutionResolver::substituteIfArgumentGrammar(CSSParserTokenRange range
     // https://drafts.csswg.org/css-values-5/#argument-grammars
     // <if-args> = if( [ <if-args-branch>; ]* <if-args-branch> ;? )
     // <if-args-branch> = <declaration-value> : <declaration-value>?
-    // The condition excludes top-level colons, so the first top-level colon separates it from the
-    // value and top-level semicolons separate branches. A single pass consumes both in source order.
 
     range.consumeWhitespace();
 
     Vector<IfBranch> branches;
     while (!range.atEnd()) {
-        auto conditionStart = range;
-        while (!range.atEnd() && range.peek().type() != ColonToken && range.peek().type() != SemicolonToken)
-            range.consumeComponentValue();
-        auto conditionRange = conditionStart.rangeUntil(range);
+        auto [conditionRange, valueRange] = CSSSubstitutionParser::consumeIfArgumentsBranch(range);
+        range.consumeWhitespace();
 
         // A branch without a colon is invalid, but an empty segment (from a doubled or trailing
         // semicolon) is skipped.
-        if (range.atEnd() || range.peek().type() == SemicolonToken) {
+        if (!valueRange) {
             conditionRange.consumeWhitespace();
             if (!conditionRange.atEnd())
                 return { };
-            if (!range.atEnd())
-                range.consumeIncludingWhitespace(); // semicolon
             continue;
         }
-
-        range.consume(); // colon
-
-        auto valueStart = range;
-        while (!range.atEnd() && range.peek().type() != SemicolonToken)
-            range.consumeComponentValue();
-        auto valueRange = valueStart.rangeUntil(range);
-        valueRange.consumeWhitespace();
-
-        if (!range.atEnd())
-            range.consumeIncludingWhitespace(); // semicolon
+        valueRange->consumeWhitespace();
 
         auto substitutedCondition = substituteTokenRange(conditionRange, context);
         if (!substitutedCondition)
@@ -1191,11 +1180,11 @@ auto SubstitutionResolver::substituteIfArgumentGrammar(CSSParserTokenRange range
         auto substitutedRange = CSSParserTokenRange { *substitutedCondition };
         substitutedRange.consumeWhitespace();
         if (CSSPropertyParserHelpers::consumeIdentRaw<CSSValueID::Else>(substitutedRange) && substitutedRange.atEnd()) {
-            branches.append({ std::nullopt, valueRange });
+            branches.append({ std::nullopt, *valueRange });
             continue;
         }
 
-        branches.append({ WTF::move(*substitutedCondition), valueRange });
+        branches.append({ WTF::move(*substitutedCondition), *valueRange });
     }
 
     return branches;

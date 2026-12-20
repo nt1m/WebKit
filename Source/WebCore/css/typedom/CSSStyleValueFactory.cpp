@@ -129,7 +129,7 @@ ExceptionOr<Ref<CSSUnparsedValue>> CSSStyleValueFactory::extractCustomCSSValues(
 
 ExceptionOr<Vector<Ref<CSSStyleValue>>> CSSStyleValueFactory::parseStyleValue(Document& document, const AtomString& property, const String& cssText, bool parseMultiple)
 {
-    if (isCustomPropertyName(property))
+    if (isExposedCustomPropertyName(property))
          return parseStyleValueForCustomProperty(document, property, cssText, parseMultiple);
 
     auto propertyID = cssPropertyID(property.convertToASCIILowercase());

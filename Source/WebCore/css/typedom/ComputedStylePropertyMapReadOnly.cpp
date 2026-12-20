@@ -81,7 +81,7 @@ unsigned ComputedStylePropertyMapReadOnly::size() const
     if (!style)
         return 0;
 
-    return protect(element->document())->exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().size() + style->nonInheritedCustomProperties().size();
+    return protect(element->document())->exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().exposedSize() + style->nonInheritedCustomProperties().exposedSize();
 }
 
 Vector<StylePropertyMapReadOnly::StylePropertyMapEntry> ComputedStylePropertyMapReadOnly::entries(ScriptExecutionContext*) const
@@ -104,7 +104,7 @@ Vector<StylePropertyMapReadOnly::StylePropertyMapEntry> ComputedStylePropertyMap
     Ref inheritedCustomProperties = style->inheritedCustomProperties();
     Ref nonInheritedCustomProperties = style->nonInheritedCustomProperties();
     const auto& exposedComputedCSSPropertyIDs = document->exposedComputedCSSPropertyIDs();
-    values.reserveInitialCapacity(exposedComputedCSSPropertyIDs.size() + inheritedCustomProperties->size() + nonInheritedCustomProperties->size());
+    values.reserveInitialCapacity(exposedComputedCSSPropertyIDs.size() + inheritedCustomProperties->exposedSize() + nonInheritedCustomProperties->exposedSize());
 
     Style::Extractor computedStyleExtractor { element.get() };
     values.appendContainerWithMapping(exposedComputedCSSPropertyIDs, [&](auto propertyID) {
@@ -121,6 +121,9 @@ Vector<StylePropertyMapReadOnly::StylePropertyMapEntry> ComputedStylePropertyMap
 
     for (const RefPtr map : { nonInheritedCustomProperties.ptr(), inheritedCustomProperties.ptr() }) {
         map->forEach([&](auto& it) {
+            // Private properties have hidden names, which aren't exposed.
+            if (isHiddenCustomPropertyName(it.key))
+                return IterationStatus::Continue;
             values.append(
                 makeKeyValuePair(
                     it.key,
