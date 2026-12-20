@@ -169,6 +169,7 @@ private:
 
     Node::NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;
     void removingSteps(RemovalType, ContainerNode& insertionPoint) override;
+    void movingSteps(MovingType, ContainerNode& oldParent, Node& subtreeRoot) override;
 
     ExceptionOr<void> replaceChildrenWithMarkup(const String&, OptionSet<ParserContentPolicy>);
 

@@ -1,0 +1,7 @@
+
+PASS Appending a host to another tree applies the mixins of that tree (adopted sheet)
+PASS Appending a host to another tree applies the mixins of that tree (style element)
+PASS A host reattached after the mixins of the document changed applies the new mixins (adopted sheet)
+PASS A host reattached after the mixins of the document changed applies the new mixins (style element)
+PASS A shadow tree applying a mixin while disconnected applies the mixins of the tree it is inserted into
+

@@ -1,0 +1,5 @@
+
+PASS A shadow tree applying a mixin of the document updates its own style after another shadow tree with a mixin is added
+PASS Shadow trees with the same sheet update when the mixin of the document they apply changes
+PASS An inner shadow tree updates when the mixin of the outer shadow tree it applies changes
+

@@ -1,0 +1,5 @@
+
+PASS Moving a host to another tree applies the mixins of that tree (style element)
+PASS Moving a host to another tree applies the mixins of that tree (adopted sheet)
+PASS An inner shadow tree updates when the mixins of an outer shadow tree that comes after it change
+

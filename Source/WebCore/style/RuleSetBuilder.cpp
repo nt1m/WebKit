@@ -667,8 +667,11 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
     static constexpr unsigned maximumMixinApplicationCount = 100000;
 
     // "If no such mixin exists, the @apply does nothing."
-    // FIXME: Look up the mixins of the outer tree scopes too.
+    // FIXME: The @apply rules in the body of a mixin of an outer tree scope look up the mixins of this tree first, and then the
+    // ones of the trees containing it, not the ones of the tree of the mixin.
     RefPtr mixin = m_ruleSet->mixinForName(applyRule.name());
+    if (!mixin && m_scopeForOuterScopeMixins)
+        mixin = outerScopeMixin(applyRule.name());
     if (!mixin)
         return;
 
@@ -823,6 +826,22 @@ void RuleSetBuilder::addMixinParameters(const StyleRuleMixin& mixin, const Style
     Ref rule = StyleRule::create(ImmutableStyleProperties::create(declarations.span(), HTMLStandardMode), false, WTF::move(selectorList));
     Ref propertiesWithHiddenNames = ImmutableStyleProperties::create(declarationsWithHiddenNames.span(), HTMLStandardMode);
     addStyleRuleWithSelectorList(rule->selectorList(), rule, propertiesWithHiddenNames.ptr());
+}
+
+// "The name of a @mixin rule is a tree-scoped name." The RuleSet records the mixins of the outer tree scopes that it applies.
+// https://drafts.csswg.org/css-mixins/#mixin-prelude
+RefPtr<const StyleRuleMixin> RuleSetBuilder::outerScopeMixin(const AtomString& name)
+{
+    auto& outerScopeMixins = m_ruleSet->m_outerScopeMixins;
+    auto index = outerScopeMixins.findIf([&](auto& entry) {
+        return entry.first == name;
+    });
+    if (index != notFound)
+        return outerScopeMixins[index].second;
+
+    RefPtr mixin = m_scopeForOuterScopeMixins->lookUpMixinInOuterScopes(name);
+    outerScopeMixins.append({ name, mixin });
+    return mixin;
 }
 
 // https://drafts.csswg.org/css-mixins/#contents-rule

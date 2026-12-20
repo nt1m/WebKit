@@ -141,7 +141,7 @@ private:
 
     const std::unique_ptr<EnvironmentVariables> m_environmentVariables;
 
-    HashMap<ResolverSharingKey, Ref<Resolver>> m_sharedShadowTreeResolvers;
+    HashMap<ResolverSharingKey, Vector<Ref<Resolver>, 1>> m_sharedShadowTreeResolvers;
 
     AnchorPositionedToAnchorMap m_anchorPositionedToAnchorMap;
 

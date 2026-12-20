@@ -159,6 +159,10 @@ public:
 
     const RefPtr<const StyleRulePositionTry> positionTryRuleForName(const AtomString&) const;
     RefPtr<const StyleRuleMixin> mixinForName(const AtomString&) const;
+    bool hasMixins() const { return !m_mixins.isEmpty(); }
+    // The mixins that the rules apply from the outer tree scopes, or null for the names that none of them defines.
+    using OuterScopeMixins = Vector<std::pair<AtomString, RefPtr<const StyleRuleMixin>>>;
+    const OuterScopeMixins& outerScopeMixins() const LIFETIME_BOUND { return m_outerScopeMixins; }
 
 #if ENABLE(SPATIAL_PORTAL)
     NODELETE RefPtr<const StyleRuleEnvironmentMap> environmentMapRuleForName(const AtomString&) const;
@@ -284,6 +288,7 @@ private:
 
     // @mixin
     HashMap<AtomString, Ref<const StyleRuleMixin>> m_mixins;
+    OuterScopeMixins m_outerScopeMixins;
 
 #if ENABLE(SPATIAL_PORTAL)
     HashMap<AtomString, Ref<const StyleRuleEnvironmentMap>> m_environmentMapRules;

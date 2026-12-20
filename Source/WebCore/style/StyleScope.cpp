@@ -65,6 +65,7 @@
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleInvalidator.h"
 #include "StyleResolver.h"
+#include "StyleRuleMixin.h"
 #include "StyleSheetContents.h"
 #include "StyleSheetList.h"
 #include "UserContentController.h"
@@ -114,6 +115,8 @@ Resolver& Scope::resolver()
 
         if (m_resolver->ruleSets().features().usesHasPseudoClass)
             m_usesHasPseudoClass = true;
+        if (m_resolver->ruleSets().authorStyle().hasMixins())
+            m_hasMixins = true;
     }
     return *m_resolver;
 }
@@ -127,10 +130,17 @@ void Scope::createOrFindSharedShadowTreeResolver()
 
     auto key = makeResolverSharingKey();
 
-    if (RefPtr existingResolver = documentScope().m_sharedShadowTreeResolvers.get(key)) {
-        m_resolver = WTF::move(existingResolver);
-        m_resolver->setSharedBetweenShadowTrees();
-        return;
+    // The shadow trees with the same sheets share a resolver when the mixins of the outer tree scopes that it applies are the
+    // same for them.
+    auto& sharedResolvers = documentScope().m_sharedShadowTreeResolvers;
+    if (auto iterator = sharedResolvers.find(key); iterator != sharedResolvers.end()) {
+        for (auto& resolver : iterator->value) {
+            if (looksUpSameOuterScopeMixins(resolver)) {
+                m_resolver = resolver.ptr();
+                m_resolver->setSharedBetweenShadowTrees();
+                return;
+            }
+        }
     }
 
     {
@@ -140,20 +150,86 @@ void Scope::createOrFindSharedShadowTreeResolver()
         m_resolver = Resolver::create(m_document, Resolver::ScopeType::ShadowTree);
 
         m_resolver->ruleSets().setUsesSharedUserStyle(!isForUserAgentShadowTree());
-        protect(m_resolver)->appendAuthorStyleSheets(m_activeStyleSheets);
+        appendAuthorStyleSheets(m_activeStyleSheets);
     }
 
-    auto result = documentScope().m_sharedShadowTreeResolvers.add(WTF::move(key), protect(*m_resolver));
-
-    if (!result.isNewEntry) {
-        m_resolver = result.iterator->value.ptr();
-        m_resolver->setSharedBetweenShadowTrees();
-        return;
-    }
+    // A few resolvers for the same sheets let a shadow tree be used in tree scopes with different mixins.
+    static constexpr auto maximumResolverCountForSameSheets = 4;
+    auto& resolvers = sharedResolvers.ensure(WTF::move(key), [] {
+        return Vector<Ref<Resolver>, 1> { };
+    }).iterator->value;
+    if (resolvers.size() == maximumResolverCountForSameSheets)
+        resolvers.removeAt(0);
+    resolvers.append(*m_resolver);
 
     static constexpr auto maximimumSharedResolverCount = 256;
-    if (documentScope().m_sharedShadowTreeResolvers.size() > maximimumSharedResolverCount)
-        documentScope().m_sharedShadowTreeResolvers.remove(documentScope().m_sharedShadowTreeResolvers.random());
+    if (sharedResolvers.size() > maximimumSharedResolverCount)
+        sharedResolvers.remove(sharedResolvers.random());
+}
+
+// Looking up the mixins again registers the scope with the scopes that have them, like when it builds a resolver.
+bool Scope::looksUpSameOuterScopeMixins(const Resolver& resolver)
+{
+    for (auto& [name, mixin] : resolver.ruleSets().authorStyle().outerScopeMixins()) {
+        if (lookUpMixinInOuterScopes(name) != mixin)
+            return false;
+    }
+    return true;
+}
+
+void Scope::appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>> styleSheets)
+{
+    // The shadow trees of the page apply the mixins of the outer tree scopes that they don't define.
+    bool appliesOuterScopeMixins = m_shadowRoot && !isForUserAgentShadowTree();
+    protect(m_resolver)->appendAuthorStyleSheets(styleSheets, appliesOuterScopeMixins ? this : nullptr);
+    if (m_resolver->ruleSets().authorStyle().hasMixins())
+        m_hasMixins = true;
+}
+
+RefPtr<const StyleRuleMixin> Scope::lookUpMixinInOuterScopes(const AtomString& name)
+{
+    ASSERT(m_shadowRoot);
+
+    // The mixins are looked up again when the host is connected.
+    if (!m_shadowRoot->isConnected())
+        return nullptr;
+
+    for (CheckedPtr scope = hostScope(); scope; scope = scope->hostScope()) {
+        scope->m_scopesUsingMixins.add(*this);
+        if (RefPtr mixin = protect(scope->resolver())->ruleSets().authorStyle().mixinForName(name))
+            return mixin;
+    }
+    return nullptr;
+}
+
+// The next update looks up the mixins of the outer tree scopes again, and only rebuilds the scope if they are different.
+void Scope::hostScopeMayHaveChanged()
+{
+    if (!m_resolver || m_resolver->ruleSets().authorStyle().outerScopeMixins().isEmpty())
+        return;
+    m_needsToLookUpOuterScopeMixinsAgain = true;
+    scheduleUpdate(UpdateType::ActiveSet);
+}
+
+// The shadow trees that looked up mixins in this scope are rebuilt when its mixins may have changed. They look them up again,
+// which registers them again. The resolvers shared between shadow trees can't tell whether a mixin changed in place, so the
+// ones applying mixins of outer tree scopes aren't shared anymore.
+void Scope::scheduleRebuildOfScopesUsingMixins()
+{
+    ScriptDisallowedScope::InMainThread scriptDisallowedScope;
+    Vector<CheckedRef<Scope>> scopes;
+    for (auto& scope : m_scopesUsingMixins)
+        scopes.append(scope);
+    m_scopesUsingMixins.clear();
+    for (auto& scope : scopes)
+        scope->scheduleUpdate(UpdateType::ContentsOrInterpretation);
+
+    documentScope().m_sharedShadowTreeResolvers.removeIf([](auto& entry) {
+        entry.value.removeAllMatching([](auto& resolver) {
+            return !resolver->ruleSets().authorStyle().outerScopeMixins().isEmpty();
+        });
+        return entry.value.isEmpty();
+    });
 }
 
 void Scope::unshareShadowTreeResolverBeforeMutation()
@@ -598,6 +674,22 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
     if (updateType == UpdateType::ActiveSet)
         styleSheetChange = analyzeStyleSheetChange(activeCSSStyleSheets);
 
+    // The host is in another tree scope, whose mixins can be different.
+    if (std::exchange(m_needsToLookUpOuterScopeMixinsAgain, false) && styleSheetChange.resolverUpdateType != ResolverUpdateType::Reconstruct && m_resolver && !looksUpSameOuterScopeMixins(*m_resolver))
+        styleSheetChange = { ResolverUpdateType::Reconstruct };
+
+    // The mixins of the scope can change, unless the sheets are only appended, which never adds mixins. Whether it had mixins
+    // comes from its last build, since its sheets can have changed in place.
+    bool mayChangeMixins = [&] {
+        if (!m_document->settings().cssMixinsEnabled() || styleSheetChange.resolverUpdateType == ResolverUpdateType::Additive)
+            return false;
+        return m_hasMixins || std::ranges::any_of(activeCSSStyleSheets, [](auto& sheet) {
+            return sheet->contents().definesMixins();
+        });
+    }();
+
+    // The RuleSets built from now on say whether the scope has mixins.
+    m_hasMixins = false;
     updateResolver(activeCSSStyleSheets, styleSheetChange.resolverUpdateType);
 
     m_weakCopyOfActiveStyleSheetListForFastLookup.clear();
@@ -613,6 +705,9 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
 
     if (m_resolver && m_resolver->ruleSets().features().usesHasPseudoClass)
         m_usesHasPseudoClass = true;
+
+    if (mayChangeMixins)
+        scheduleRebuildOfScopesUsingMixins();
 
     invalidateStyleAfterStyleSheetChange(styleSheetChange);
 }
@@ -651,7 +746,7 @@ void Scope::updateResolver(std::span<const Ref<CSSStyleSheet>> activeStyleSheets
         customPropertyRegistry().clearRegisteredFromStylesheets();
         counterStyleRegistry().clearAuthorCounterStyles();
         m_resolver->ruleSets().resetAuthorStyle();
-        protect(m_resolver)->appendAuthorStyleSheets(activeStyleSheets);
+        appendAuthorStyleSheets(activeStyleSheets);
         return;
     }
 
@@ -659,7 +754,7 @@ void Scope::updateResolver(std::span<const Ref<CSSStyleSheet>> activeStyleSheets
     ASSERT(activeStyleSheets.size() >= m_activeStyleSheets.size());
 
     auto firstNewIndex = m_activeStyleSheets.size();
-    protect(m_resolver)->appendAuthorStyleSheets(activeStyleSheets.subspan(firstNewIndex));
+    appendAuthorStyleSheets(activeStyleSheets.subspan(firstNewIndex));
 }
 
 const Vector<Ref<CSSStyleSheet>> Scope::activeStyleSheetsForInspector()
@@ -717,10 +812,12 @@ void Scope::flushPendingDescendantUpdates()
     ASSERT(m_hasDescendantWithPendingUpdate);
     ASSERT(!m_shadowRoot);
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (auto& descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-        protect(const_cast<ShadowRoot&>(descendantShadowRoot).styleScope())->flushPendingUpdate();
+    // Flushing a scope can schedule updates of the scopes that use its mixins, which can come before it.
+    while (m_hasDescendantWithPendingUpdate) {
+        m_hasDescendantWithPendingUpdate = false;
+        for (auto& descendantShadowRoot : m_document->inDocumentShadowRoots())
+            protect(const_cast<ShadowRoot&>(descendantShadowRoot).styleScope())->flushPendingUpdate();
     }
-    m_hasDescendantWithPendingUpdate = false;
 }
 
 void Scope::clearPendingUpdate()
@@ -751,11 +848,10 @@ void Scope::scheduleUpdate(UpdateType update)
             documentScope->m_matchResultCache = { };
     }
 
-    if (!m_pendingUpdate || *m_pendingUpdate < update) {
+    if (!m_pendingUpdate || *m_pendingUpdate < update)
         m_pendingUpdate = update;
-        if (m_shadowRoot)
-            documentScope().m_hasDescendantWithPendingUpdate = true;
-    }
+    if (m_shadowRoot)
+        documentScope().m_hasDescendantWithPendingUpdate = true;
 
     if (m_pendingUpdateTimer.isActive())
         return;
@@ -872,6 +968,11 @@ RefPtr<Element> hostForScopeOrdinal(const Element& element, ScopeOrdinal scopeOr
 }
 
 CheckedPtr<const Scope> Scope::hostScope() const
+{
+    return const_cast<Scope&>(*this).hostScope();
+}
+
+CheckedPtr<Scope> Scope::hostScope()
 {
     if (!m_shadowRoot || !m_shadowRoot->host())
         return nullptr;

@@ -59,6 +59,7 @@ class HTMLSlotElement;
 class Node;
 class ProcessingInstruction;
 class RenderBoxModelObject;
+class StyleRuleMixin;
 class StyleSheet;
 class StyleSheetContents;
 class ShadowRoot;
@@ -142,6 +143,15 @@ public:
     NODELETE DocumentScope& documentScope() LIFETIME_BOUND;
 
     NODELETE CheckedPtr<const Scope> hostScope() const;
+    NODELETE CheckedPtr<Scope> hostScope();
+
+    // "If no relevant tree-scoped name is found, and the root is a shadow root, then repeat this search in the root's host's
+    // node tree." The lookup registers this shadow tree scope with the scopes it visits, which rebuild it when their mixins
+    // may change.
+    // https://drafts.csswg.org/css-scoping-1/#shadow-names
+    RefPtr<const StyleRuleMixin> lookUpMixinInOuterScopes(const AtomString&);
+    // Called when the host of the shadow tree may be in another tree scope.
+    void hostScopeMayHaveChanged();
 
     NODELETE static Scope& forNode(Node&);
     NODELETE static const Scope& forNode(const Node&);
@@ -161,6 +171,8 @@ public:
 
 protected:
     explicit Scope(Document&);
+
+    void appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>>);
 
 private:
     friend class DocumentScope;
@@ -196,6 +208,8 @@ private:
     void invalidateStyleAfterStyleSheetChange(const StyleSheetChange&);
 
     void updateResolver(std::span<const Ref<CSSStyleSheet>>, ResolverUpdateType);
+    bool looksUpSameOuterScopeMixins(const Resolver&);
+    void scheduleRebuildOfScopesUsingMixins();
     void createOrFindSharedShadowTreeResolver();
     void unshareShadowTreeResolverBeforeMutation();
 
@@ -235,6 +249,14 @@ private:
     bool m_usesStyleBasedEditability { false };
     bool m_usesHasPseudoClass { false };
     bool m_isUpdatingStyleResolver { false };
+
+    // Whether a RuleSet built for the scope since its last update had mixins, which the scopes using them may still apply. Its
+    // sheets can have changed in place since then, and building the RuleSet again before the update doesn't change that.
+    bool m_hasMixins { false };
+    bool m_needsToLookUpOuterScopeMixinsAgain { false };
+    // The shadow tree scopes that looked up mixins in this scope. The dependency is between scopes, since a resolver can be
+    // shared between shadow trees.
+    WeakHashSet<Scope> m_scopesUsingMixins;
 
     const UniqueRef<CustomPropertyRegistry> m_customPropertyRegistry;
     const UniqueRef<CSSCounterStyleRegistry> m_counterStyleRegistry;

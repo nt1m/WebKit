@@ -1,0 +1,32 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<!DOCTYPE html>
+<title>Changing the mixins of a shadow tree doesn't invalidate unrelated shadow trees</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+  @mixin --document-mixin { color: green; }
+</style>
+<body>
+<script>
+  function createHost(styleText) {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${styleText}</style><div id="t"></div>`;
+    return { host, root, target: root.getElementById('t') };
+  }
+
+  test(() => {
+    assert_true(!!window.internals, 'Needs internals');
+    const a = createHost('#t { color: red; @apply --document-mixin; }');
+    const b = createHost('@mixin --local { color: green; } #t { @apply --local; }');
+    assert_equals(getComputedStyle(a.target).color, 'rgb(0, 128, 0)');
+    assert_equals(getComputedStyle(b.target).color, 'rgb(0, 128, 0)');
+
+    b.root.querySelector('style').textContent = '@mixin --local { color: blue; } #t { @apply --local; }';
+    b.root.styleSheets.length;
+    a.root.styleSheets.length;
+    assert_false(internals.nodeNeedsStyleRecalc(a.target), 'The unrelated shadow tree');
+    assert_equals(getComputedStyle(b.target).color, 'rgb(0, 0, 255)');
+  }, 'The local mixins of a shadow tree only rebuild the shadow trees inside it');
+</script>

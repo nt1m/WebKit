@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<title>CSS Mixins: the mixins of outer tree scopes when the host changes trees</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<link rel="help" href="https://drafts.csswg.org/css-scoping-1/#shadow-names">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/mixin-outer-scope-helpers.js"></script>
+<style>
+  @mixin --host-mixin { color: green; }
+  @mixin --disconnected { color: red; }
+</style>
+<body>
+<script>
+  test(t => {
+    const outer = createHost(document.body, { styleText: '@mixin --host-mixin { color: blue; }' });
+    const inner = createHost(document.body, { adoptedStyleSheets: [sheetWith('#t { color: red; @apply --host-mixin; }')] });
+    t.add_cleanup(() => { outer.host.remove(); inner.host.remove(); });
+    assert_equals(getComputedStyle(inner.target).color, green);
+    outer.root.append(inner.host);
+    assert_equals(getComputedStyle(inner.target).color, blue);
+  }, 'Appending a host to another tree applies the mixins of that tree (adopted sheet)');
+
+  test(t => {
+    const outer = createHost(document.body, { styleText: '@mixin --host-mixin { color: blue; }' });
+    const inner = createHost(document.body, { styleText: '#t { color: red; @apply --host-mixin; }' });
+    t.add_cleanup(() => { outer.host.remove(); inner.host.remove(); });
+    assert_equals(getComputedStyle(inner.target).color, green);
+    outer.root.append(inner.host);
+    assert_equals(getComputedStyle(inner.target).color, blue);
+  }, 'Appending a host to another tree applies the mixins of that tree (style element)');
+
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '@mixin --reattach { color: red; }';
+    document.head.append(style);
+    const inner = createHost(document.body, { adoptedStyleSheets: [sheetWith('#t { @apply --reattach; }')] });
+    t.add_cleanup(() => { style.remove(); inner.host.remove(); });
+    assert_equals(getComputedStyle(inner.target).color, red);
+    inner.host.remove();
+    style.textContent = '@mixin --reattach { color: green; }';
+    getComputedStyle(document.body).color;
+    document.body.append(inner.host);
+    assert_equals(getComputedStyle(inner.target).color, green);
+  }, 'A host reattached after the mixins of the document changed applies the new mixins (adopted sheet)');
+
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '@mixin --reattach-style { color: green; }';
+    document.head.append(style);
+    const inner = createHost(document.body, { styleText: '#t { color: red; @apply --reattach-style; }' });
+    t.add_cleanup(() => { style.remove(); inner.host.remove(); });
+    assert_equals(getComputedStyle(inner.target).color, green);
+    inner.host.remove();
+    style.textContent = '@mixin --reattach-style { color: blue; }';
+    getComputedStyle(document.body).color;
+    document.body.append(inner.host);
+    assert_equals(getComputedStyle(inner.target).color, blue);
+  }, 'A host reattached after the mixins of the document changed applies the new mixins (style element)');
+
+  test(t => {
+    const outer = createHost(document.body, { styleText: '@mixin --disconnected { color: green; }' });
+    const inner = createHost(document.body, { adoptedStyleSheets: [sheetWith('#t { color: blue; }')] });
+    t.add_cleanup(() => { outer.host.remove(); inner.host.remove(); });
+    assert_equals(getComputedStyle(inner.target).color, blue);
+    // Nothing is pending when the host is inserted.
+    getComputedStyle(outer.target).color;
+
+    inner.host.remove();
+    // Applies the mixin while the host is disconnected.
+    inner.root.adoptedStyleSheets = [...inner.root.adoptedStyleSheets, sheetWith('#t { @apply --disconnected; }')];
+    inner.root.styleSheets.length;
+
+    outer.root.append(inner.host);
+    assert_equals(getComputedStyle(inner.target).color, green);
+  }, 'A shadow tree applying a mixin while disconnected applies the mixins of the tree it is inserted into');
+</script>

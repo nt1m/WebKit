@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<title>CSS Mixins: changing the mixins of an outer tree scope with the CSSOM</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<link rel="help" href="https://drafts.csswg.org/css-scoping-1/#shadow-names">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/mixin-outer-scope-helpers.js"></script>
+<body>
+<script>
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '@mixin --delete-only { color: green; }';
+    document.head.append(style);
+    const { host, target } = createHost(document.body, { styleText: '#t { color: red; @apply --delete-only; }' });
+    t.add_cleanup(() => { style.remove(); host.remove(); });
+    assert_equals(getComputedStyle(target).color, green);
+    style.sheet.deleteRule(0);
+    assert_equals(getComputedStyle(target).color, red);
+  }, 'Deleting the only @mixin rule of the document updates a shadow tree applying it');
+
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '@mixin --delete-one { color: green; } .unrelated { color: blue; }';
+    document.head.append(style);
+    const { host, target } = createHost(document.body, { styleText: '#t { color: red; @apply --delete-one; }' });
+    t.add_cleanup(() => { style.remove(); host.remove(); });
+    assert_equals(getComputedStyle(target).color, green);
+    style.sheet.deleteRule(0);
+    assert_equals(getComputedStyle(target).color, red);
+  }, 'Deleting the @mixin rule of a document sheet with other rules updates a shadow tree applying it');
+
+  test(t => {
+    const sheet = sheetWith('@mixin --replace-empty { color: green; }');
+    document.adoptedStyleSheets = [sheet];
+    const { host, target } = createHost(document.body, { styleText: '#t { color: red; @apply --replace-empty; }' });
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; host.remove(); });
+    assert_equals(getComputedStyle(target).color, green);
+    sheet.replaceSync('');
+    assert_equals(getComputedStyle(target).color, red);
+  }, 'Emptying an adopted sheet with replaceSync() updates a shadow tree applying its mixin');
+
+  test(t => {
+    const sheet = sheetWith('@mixin --replace-other { color: green; }');
+    document.adoptedStyleSheets = [sheet];
+    const { host, target } = createHost(document.body, { styleText: '#t { color: red; @apply --replace-other; }' });
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; host.remove(); });
+    assert_equals(getComputedStyle(target).color, green);
+    sheet.replaceSync('.unrelated { color: blue; }');
+    assert_equals(getComputedStyle(target).color, red);
+  }, 'Replacing an adopted sheet with one without mixins updates a shadow tree applying its mixin');
+
+  test(t => {
+    const sheet = sheetWith('@mixin --replace-change { color: red; }');
+    document.adoptedStyleSheets = [sheet];
+    const { host, target } = createHost(document.body, { styleText: '#t { @apply --replace-change; }' });
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; host.remove(); });
+    assert_equals(getComputedStyle(target).color, red);
+    sheet.replaceSync('@mixin --replace-change { color: green; }');
+    assert_equals(getComputedStyle(target).color, green);
+  }, 'Changing a @mixin of an adopted sheet updates a shadow tree applying it');
+
+  for (const change of ['adoptedStyleSheets', 'replaceSync']) {
+    test(t => {
+      const outerSheet = sheetWith('@mixin --shared-outer { color: green; }');
+      const first = createHost(document.body, { adoptedStyleSheets: [outerSheet] });
+      const second = createHost(document.body, { adoptedStyleSheets: [outerSheet] });
+      const inner = createHost(second.root, { styleText: '#t { color: red; @apply --shared-outer; }' });
+      t.add_cleanup(() => { first.host.remove(); second.host.remove(); });
+      assert_equals(getComputedStyle(first.target).color, 'rgb(0, 0, 0)');
+      assert_equals(getComputedStyle(inner.target).color, green);
+      if (change == 'adoptedStyleSheets')
+        second.root.adoptedStyleSheets = [];
+      else
+        outerSheet.replaceSync('');
+      assert_equals(getComputedStyle(inner.target).color, red);
+    }, `Removing the mixins of an outer shadow tree whose sheets are the same as another's updates the inner shadow trees (${change})`);
+  }
+
+  test(t => {
+    const mixinSheet = sheetWith('@mixin --in-place { color: red; }');
+    document.adoptedStyleSheets = [mixinSheet];
+    const applySheet = sheetWith('#t { @apply --in-place; }');
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    const template = document.createElement('template');
+    for (let i = 0; i < 3; ++i) {
+      const { host, target } = createHost(document.body, { adoptedStyleSheets: [applySheet] });
+      assert_equals(getComputedStyle(target).color, red);
+      template.content.append(host);
+    }
+    mixinSheet.cssRules[0].insertRule('& { color: green; }', 1);
+    const { host, target } = createHost(document.body, { adoptedStyleSheets: [applySheet] });
+    t.add_cleanup(() => host.remove());
+    assert_equals(getComputedStyle(target).color, green);
+  }, 'Changing a @mixin rule in place after the shadow trees applying it are gone updates a new shadow tree applying it');
+
+  test(t => {
+    const outerSheet = sheetWith('@mixin --outer-delete { color: green; }');
+    const outer = createHost(document.body, { adoptedStyleSheets: [outerSheet] });
+    const inner = createHost(outer.root, { styleText: '#t { color: red; @apply --outer-delete; }' });
+    t.add_cleanup(() => outer.host.remove());
+    assert_equals(getComputedStyle(inner.target).color, green);
+    outerSheet.deleteRule(0);
+    assert_equals(getComputedStyle(inner.target).color, red);
+  }, 'Deleting the @mixin rule of an outer shadow tree updates an inner shadow tree applying it');
+</script>

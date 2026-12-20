@@ -96,7 +96,7 @@ void DocumentScope::createDocumentResolver()
 
     resolver->ruleSets().initializeUserStyle();
     resolver->addCurrentSVGFontFaceRules();
-    resolver->appendAuthorStyleSheets(m_activeStyleSheets);
+    appendAuthorStyleSheets(m_activeStyleSheets);
 
     protect(m_document->fontSelector())->buildCompleted();
 }

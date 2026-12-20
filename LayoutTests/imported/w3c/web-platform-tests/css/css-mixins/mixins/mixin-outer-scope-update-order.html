@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<title>CSS Mixins: updating the shadow trees applying the mixins of outer trees</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/mixin-outer-scope-helpers.js"></script>
+<style>
+  @mixin --document-mixin { color: green; }
+</style>
+<body>
+<script>
+  test(t => {
+    const a = createHost(document.body, { styleText: '#t { color: red; @apply --document-mixin; }' });
+    t.add_cleanup(() => a.host.remove());
+    assert_equals(getComputedStyle(a.target).color, green);
+
+    const b = createHost(document.body, { styleText: '@mixin --b { color: green; } #t { @apply --b; }' });
+    t.add_cleanup(() => b.host.remove());
+    assert_equals(getComputedStyle(b.target).color, green);
+
+    a.root.querySelector('style').textContent = '#t { color: blue; }';
+    assert_equals(getComputedStyle(a.target).color, blue);
+  }, 'A shadow tree applying a mixin of the document updates its own style after another shadow tree with a mixin is added');
+
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '@mixin --shared { color: red; }';
+    document.head.append(style);
+    const hosts = [];
+    for (let i = 0; i < 3; ++i)
+      hosts.push(createHost(document.body, { styleText: '#t { @apply --shared; }' }));
+    t.add_cleanup(() => { style.remove(); hosts.forEach(({ host }) => host.remove()); });
+    hosts.forEach(({ target }) => assert_equals(getComputedStyle(target).color, red));
+    style.textContent = '@mixin --shared { color: green; }';
+    hosts.forEach(({ target }) => assert_equals(getComputedStyle(target).color, green));
+  }, 'Shadow trees with the same sheet update when the mixin of the document they apply changes');
+
+  test(t => {
+    const outer = createHost(document.body, { styleText: '@mixin --outer { color: red; }' });
+    const inner = createHost(outer.root, { styleText: '#t { @apply --outer; }' });
+    t.add_cleanup(() => outer.host.remove());
+    assert_equals(getComputedStyle(inner.target).color, red);
+    outer.root.querySelector('style').textContent = '@mixin --outer { color: green; }';
+    assert_equals(getComputedStyle(inner.target).color, green);
+  }, 'An inner shadow tree updates when the mixin of the outer shadow tree it applies changes');
+</script>

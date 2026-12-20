@@ -61,6 +61,7 @@ namespace Style {
 
 class ComputedStyle;
 class CustomFunctionRegistry;
+class Scope;
 struct BuilderContext;
 struct CachedMatchResult;
 struct ResolvedStyle;
@@ -109,7 +110,7 @@ public:
 
     ScopeType scopeType() const { return m_scopeType; }
 
-    void appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>>);
+    void appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>>, Scope* scopeForOuterScopeMixins);
 
     ScopeRuleSets& ruleSets() LIFETIME_BOUND { return m_ruleSets; }
     const ScopeRuleSets& ruleSets() const LIFETIME_BOUND { return m_ruleSets; }

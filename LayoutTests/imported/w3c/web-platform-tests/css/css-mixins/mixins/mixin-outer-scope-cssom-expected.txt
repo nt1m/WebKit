@@ -1,0 +1,11 @@
+
+PASS Deleting the only @mixin rule of the document updates a shadow tree applying it
+PASS Deleting the @mixin rule of a document sheet with other rules updates a shadow tree applying it
+PASS Emptying an adopted sheet with replaceSync() updates a shadow tree applying its mixin
+PASS Replacing an adopted sheet with one without mixins updates a shadow tree applying its mixin
+PASS Changing a @mixin of an adopted sheet updates a shadow tree applying it
+PASS Removing the mixins of an outer shadow tree whose sheets are the same as another's updates the inner shadow trees (adoptedStyleSheets)
+PASS Removing the mixins of an outer shadow tree whose sheets are the same as another's updates the inner shadow trees (replaceSync)
+PASS Changing a @mixin rule in place after the shadow trees applying it are gone updates a new shadow tree applying it
+PASS Deleting the @mixin rule of an outer shadow tree updates an inner shadow tree applying it
+

@@ -137,10 +137,18 @@ Node::NeedsPostConnectionSteps ShadowRoot::insertionSteps(InsertionType insertio
         protect(document())->didInsertInDocumentShadowRoot(*this);
         if (RefPtr registry = customElementRegistry(); registry && registry->isScoped())
             registry->didAssociateWithDocument(protect(document()));
+        protect(styleScope())->hostScopeMayHaveChanged();
     }
     if (!adoptedStyleSheets().empty() && document().frame())
         protect(styleScope())->didChangeActiveStyleSheetCandidates();
     return NeedsPostConnectionSteps::No;
+}
+
+void ShadowRoot::movingSteps(MovingType movingType, ContainerNode& oldParent, Node& subtreeRoot)
+{
+    DocumentFragment::movingSteps(movingType, oldParent, subtreeRoot);
+    if (&oldParent.treeScope() != &subtreeRoot.treeScope())
+        protect(styleScope())->hostScopeMayHaveChanged();
 }
 
 void ShadowRoot::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)

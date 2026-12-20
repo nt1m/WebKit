@@ -45,6 +45,7 @@ namespace Style {
 enum class DeclarationOrigin : uint8_t;
 class InspectorCSSOMWrappers;
 class Resolver;
+class Scope;
 
 // Properties of a :has() argument used to limit sibling-combinator invalidation visits.
 enum class HasArgumentProperty : uint8_t {
@@ -109,7 +110,7 @@ public:
     void initializeUserStyle();
 
     void resetAuthorStyle();
-    void appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>>, MQ::MediaQueryEvaluator*, Style::InspectorCSSOMWrappers&);
+    void appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>>, MQ::MediaQueryEvaluator*, Style::InspectorCSSOMWrappers&, Scope* scopeForOuterScopeMixins);
 
     void resetUserAgentMediaQueryStyle();
 

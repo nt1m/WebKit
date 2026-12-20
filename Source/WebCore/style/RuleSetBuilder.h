@@ -39,6 +39,8 @@ class StyleRulePrivate;
 
 namespace Style {
 
+class Scope;
+
 class RuleSetBuilder {
 public:
     enum class ShrinkToFit : bool { Enable, Disable };
@@ -50,6 +52,8 @@ public:
 
     // An @apply can come before the @mixin it uses, so the mixins of all sheets are registered first.
     void registerMixins(std::span<const Ref<CSSStyleSheet>>);
+    // The shadow tree scope whose rules apply the mixins of the outer tree scopes that the tree doesn't define.
+    void setScopeForOuterScopeMixins(Scope* scope) { m_scopeForOuterScopeMixins = scope; }
 
 private:
     RuleSetBuilder(const MQ::MediaQueryEvaluator&);
@@ -92,6 +96,7 @@ private:
 
     void collectMixins(const StyleRuleBase&);
     void applyMixin(const StyleRuleApply&);
+    RefPtr<const StyleRuleMixin> outerScopeMixin(const AtomString&);
     void addMixinParameters(const StyleRuleMixin&, const StyleRuleApply&, std::optional<size_t> privateScopeOfApplyRule);
     void addMixinContents(const StyleRuleContents&);
     void addAppliedMixinRule(const StyleRule&);
@@ -156,6 +161,7 @@ private:
         std::optional<size_t> privateScopeOfApplyRule;
     };
     Vector<MixinApplication> m_mixinApplicationStack;
+    CheckedPtr<Scope> m_scopeForOuterScopeMixins;
     unsigned m_mixinApplicationCount { 0 };
     unsigned m_mixinApplicationCost { 0 };
 

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<title>CSS Mixins: the mixins of outer tree scopes when the host is moved with moveBefore()</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/mixin-outer-scope-helpers.js"></script>
+<style>
+  @mixin --move-mixin { color: green; }
+</style>
+<body>
+<script>
+  for (const kind of ['style element', 'adopted sheet']) {
+    test(t => {
+      assert_implements(Element.prototype.moveBefore, 'moveBefore()');
+      const outer = createHost(document.body, { styleText: '@mixin --move-mixin { color: blue; }' });
+      const text = '#t { color: red; @apply --move-mixin; }';
+      const inner = createHost(document.body, kind == 'style element' ? { styleText: text } : { adoptedStyleSheets: [sheetWith(text)] });
+      t.add_cleanup(() => { outer.host.remove(); inner.host.remove(); });
+      assert_equals(getComputedStyle(inner.target).color, green);
+      outer.root.moveBefore(inner.host, null);
+      assert_equals(getComputedStyle(inner.target).color, blue);
+      document.body.moveBefore(inner.host, null);
+      assert_equals(getComputedStyle(inner.target).color, green);
+    }, `Moving a host to another tree applies the mixins of that tree (${kind})`);
+  }
+
+  test(t => {
+    assert_implements(Element.prototype.moveBefore, 'moveBefore()');
+    // The inner shadow root is connected before the outer one, so it comes first when the updates are flushed.
+    const inner = createHost(document.body, { styleText: '#t { color: red; @apply --nested-order; }' });
+    const outer = createHost(document.body, { adoptedStyleSheets: [sheetWith('@mixin --nested-order { color: blue; }')] });
+    t.add_cleanup(() => { outer.host.remove(); inner.host.remove(); });
+    outer.root.moveBefore(inner.host, null);
+    assert_equals(getComputedStyle(inner.target).color, blue);
+    outer.root.adoptedStyleSheets[0].replaceSync('@mixin --nested-order { color: green; }');
+    assert_equals(getComputedStyle(inner.target).color, green);
+  }, 'An inner shadow tree updates when the mixins of an outer shadow tree that comes after it change');
+</script>
