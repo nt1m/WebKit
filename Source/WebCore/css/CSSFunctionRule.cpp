@@ -27,6 +27,7 @@
 #include "CSSFunctionRule.h"
 
 #include "CSSMarkup.h"
+#include "FunctionParameter.h"
 #include "StyleRuleFunction.h"
 
 namespace WebCore {
@@ -46,22 +47,9 @@ String CSSFunctionRule::name() const
     return styleRuleFunction().name();
 }
 
-auto CSSFunctionRule::getParameters() const -> Vector<FunctionParameter>
+Vector<FunctionParameter> CSSFunctionRule::getParameters() const
 {
-    return WTF::map(styleRuleFunction().parameters(), [](const auto& parameter) {
-        RefPtr defaultValue = parameter.defaultValue;
-        StringBuilder type;
-        serializeCustomPropertySyntax(type, parameter.type);
-        return FunctionParameter {
-            .name = parameter.name,
-            .type = type.toString(),
-            // FIXME: The spec says:
-            //   "The default value of the function parameter, or `null` if the argument does not have a default".
-            // But WPT tests currently expect the value to missing/undefined, not `null`, so we are using
-            // `std::nullopt` instead of `nullString()`. See https://github.com/w3c/csswg-drafts/issues/13394.
-            .defaultValue = defaultValue ? std::make_optional(defaultValue->serialize()) : std::nullopt
-        };
-    });
+    return functionParametersForBindings(styleRuleFunction().parameters());
 }
 
 String CSSFunctionRule::returnType() const
@@ -77,22 +65,7 @@ String CSSFunctionRule::cssText() const
     builder.append("@function "_s);
     serializeIdentifier(builder, name());
     builder.append('(');
-
-    auto separator = ""_s;
-    for (auto& parameter : styleRuleFunction().parameters()) {
-        builder.append(separator);
-        serializeIdentifier(builder, parameter.name);
-
-        if (!parameter.type.isUniversal()) {
-            builder.append(' ');
-            serializeCustomPropertySyntaxAsCSSType(builder, parameter.type);
-        }
-
-        if (RefPtr defaultValue = parameter.defaultValue)
-            builder.append(": "_s, defaultValue->serialize());
-        separator = ", "_s;
-    }
-
+    serializeFunctionParameters(builder, styleRuleFunction().parameters());
     builder.append(')');
 
     if (auto& returnType = styleRuleFunction().returnType(); !returnType.isUniversal()) {

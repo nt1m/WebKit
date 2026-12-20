@@ -1088,6 +1088,7 @@ set(WebCore_NON_SVG_IDL_FILES
     css/FontFace.idl
     css/FontFaceLoadStatus.idl
     css/FontFaceSet.idl
+    css/FunctionParameter.idl
     css/MediaList.idl
     css/MediaQueryList.idl
     css/MediaQueryListEvent.idl

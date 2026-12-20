@@ -26,6 +26,8 @@
 #include "config.h"
 #include "StyleRuleFunction.h"
 
+#include "CSSMarkup.h"
+#include "FunctionParameter.h"
 #include "MutableStyleProperties.h"
 #include "StylePropertiesInlines.h"
 
@@ -66,6 +68,43 @@ MutableStyleProperties& StyleRuleFunctionDeclarations::mutableProperties()
         m_properties = properties->mutableCopy();
 
     return downcast<MutableStyleProperties>(m_properties.get());
+}
+
+Vector<FunctionParameter> functionParametersForBindings(const Vector<StyleRuleFunction::Parameter>& parameters)
+{
+    return WTF::map(parameters, [](const auto& parameter) {
+        RefPtr defaultValue = parameter.defaultValue;
+        StringBuilder type;
+        serializeCustomPropertySyntax(type, parameter.type);
+        return FunctionParameter {
+            .name = parameter.name,
+            .type = type.toString(),
+            // FIXME: The spec says:
+            //   "The default value of the function parameter, or `null` if the argument does not have a default".
+            // But WPT tests currently expect the value to missing/undefined, not `null`, so we are using
+            // `std::nullopt` instead of `nullString()`. See https://github.com/w3c/csswg-drafts/issues/13394.
+            .defaultValue = defaultValue ? std::make_optional(defaultValue->serialize()) : std::nullopt
+        };
+    });
+}
+
+// https://drafts.csswg.org/css-mixins/#serialize-a-function-parameter
+void serializeFunctionParameters(StringBuilder& builder, const Vector<StyleRuleFunction::Parameter>& parameters)
+{
+    auto separator = ""_s;
+    for (auto& parameter : parameters) {
+        builder.append(separator);
+        serializeIdentifier(builder, parameter.name);
+
+        if (!parameter.type.isUniversal()) {
+            builder.append(' ');
+            serializeCustomPropertySyntaxAsCSSType(builder, parameter.type);
+        }
+
+        if (RefPtr defaultValue = parameter.defaultValue)
+            builder.append(": "_s, defaultValue->serialize());
+        separator = ", "_s;
+    }
 }
 
 }

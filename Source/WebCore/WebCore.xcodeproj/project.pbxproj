@@ -756,6 +756,7 @@
 		1C18DA59181AF6A500C4EF22 /* TextPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C18DA57181AF6A500C4EF22 /* TextPainter.h */; };
 		1C21E57D183ED1FF001C289D /* IOSurfacePool.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C21E57B183ED1FF001C289D /* IOSurfacePool.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		1C24EEA51C729CE40080F8FC /* FontFaceSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C24EEA31C729CE40080F8FC /* FontFaceSet.h */; };
+		1EA5A9F2EC1AD0D71715527E /* FunctionParameter.h in Headers */ = {isa = PBXBuildFile; fileRef = 38E7F7970A8DB1D1CC50D458 /* FunctionParameter.h */; };
 		1C24EEA91C72A7B40080F8FC /* JSFontFaceSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C24EEA71C72A7B40080F8FC /* JSFontFaceSet.h */; };
 		1C26671B26FA932F00117073 /* FontCreationContext.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C26671926FA7F2E00117073 /* FontCreationContext.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		1C43DE6B22AB4B8A001527D9 /* LocalCurrentTraitCollection.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C43DE6822AB4B8A001527D9 /* LocalCurrentTraitCollection.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -9304,6 +9305,8 @@
 		1C21E57A183ED1FF001C289D /* IOSurfacePool.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = IOSurfacePool.mm; sourceTree = "<group>"; };
 		1C21E57B183ED1FF001C289D /* IOSurfacePool.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IOSurfacePool.h; sourceTree = "<group>"; };
 		1C24EEA11C729B320080F8FC /* FontFaceSet.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = FontFaceSet.idl; sourceTree = "<group>"; };
+		38E7F7970A8DB1D1CC50D458 /* FunctionParameter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FunctionParameter.h; sourceTree = "<group>"; };
+		32FEA997A3655C44EE480E6C /* FunctionParameter.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = FunctionParameter.idl; sourceTree = "<group>"; };
 		1C24EEA21C729CE40080F8FC /* FontFaceSet.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FontFaceSet.cpp; sourceTree = "<group>"; };
 		1C24EEA31C729CE40080F8FC /* FontFaceSet.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontFaceSet.h; sourceTree = "<group>"; };
 		1C24EEA61C72A7B40080F8FC /* JSFontFaceSet.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSFontFaceSet.cpp; sourceTree = "<group>"; };
@@ -42814,6 +42817,8 @@
 				BC4A532E256057CD0028C592 /* FontLoadTimingOverride.h */,
 				C2AB0B031E6DE92C001348C5 /* FontSelectionValueInlines.h */,
 				CD4E0AFA11F7BC27009D3811 /* fullscreen.css */,
+				38E7F7970A8DB1D1CC50D458 /* FunctionParameter.h */,
+				32FEA997A3655C44EE480E6C /* FunctionParameter.idl */,
 				93CA4C9909DF93FA00DF8677 /* html.css */,
 				93CA4C9909DF93FA00DF8678 /* htmlSwitchControl.css */,
 				930A76C4297FA1B40055B743 /* ImmutableStyleProperties.cpp */,
@@ -46624,6 +46629,7 @@
 				1B2569BA3B93DA5648B09915 /* FreeformGradientRendererCPU.h in Headers */,
 				46781A1528EFCF810095AD63 /* FullscreenOptions.h in Headers */,
 				26B999931803B9D900D01121 /* FunctionCall.h in Headers */,
+				1EA5A9F2EC1AD0D71715527E /* FunctionParameter.h in Headers */,
 				72C9B6522F99950B0070F060 /* GainMap.h in Headers */,
 				FD31600D12B0267600C1A359 /* GainNode.h in Headers */,
 				83745D0224D899D300FBDCC4 /* GainOptions.h in Headers */,

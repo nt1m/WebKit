@@ -4442,6 +4442,7 @@ JSFontFaceSet.cpp
 JSFormDataEvent.cpp
 JSFragmentDirective.cpp
 JSFullscreenOptions.cpp
+JSFunctionParameter.cpp
 JSGPU.cpp
 JSGPUAdapter.cpp
 JSGPUAdapterInfo.cpp

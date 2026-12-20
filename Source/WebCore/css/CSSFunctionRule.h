@@ -30,16 +30,11 @@
 namespace WebCore {
 
 class StyleRuleFunction;
+struct FunctionParameter;
 
 class CSSFunctionRule final : public CSSGroupingRule {
 public:
     NODELETE static Ref<CSSFunctionRule> create(StyleRuleFunction&, CSSStyleSheet* parent);
-
-    struct FunctionParameter {
-        String name;
-        String type;
-        std::optional<String> defaultValue;
-    };
 
     NODELETE String name() const;
     Vector<FunctionParameter> getParameters() const;

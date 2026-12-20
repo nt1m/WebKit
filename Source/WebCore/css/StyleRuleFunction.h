@@ -32,6 +32,7 @@
 namespace WebCore {
 
 class MutableStyleProperties;
+struct FunctionParameter;
 
 class StyleRuleFunction final : public StyleRuleGroup {
 public:
@@ -77,6 +78,9 @@ private:
 
     Ref<StyleProperties> m_properties;
 };
+
+Vector<FunctionParameter> functionParametersForBindings(const Vector<StyleRuleFunction::Parameter>&);
+void serializeFunctionParameters(StringBuilder&, const Vector<StyleRuleFunction::Parameter>&);
 
 }
 

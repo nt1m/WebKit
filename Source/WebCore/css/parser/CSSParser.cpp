@@ -1195,21 +1195,10 @@ RefPtr<StyleRulePositionTry> CSSParser::consumePositionTryRule(CSSParserTokenRan
     return StyleRulePositionTry::create(ruleName.toAtomString(), createStyleProperties(declarations, m_context.mode));
 }
 
-RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
+// <function-parameter>#?
+// https://drafts.csswg.org/css-mixins/#typedef-function-parameter
+static std::optional<Vector<StyleRuleFunction::Parameter>> consumeFunctionParameters(CSSParserTokenRange parametersRange, const CSSParserContext& context)
 {
-    if (!m_context.propertySettings.cssFunctionAtRuleEnabled)
-        return nullptr;
-
-    // https://drafts.csswg.org/css-mixins/#function-rule
-    // <@function> = @function <function-token> <function-parameter>#? ) [ returns <css-type> ]?
-
-    if (prelude.peek().type() != FunctionToken)
-        return nullptr;
-
-    auto name = prelude.peek().value().toAtomString();
-    auto parametersRange = CSSPropertyParserHelpers::consumeFunction(prelude);
-
-    // <function-parameter>#?
     Vector<StyleRuleFunction::Parameter> parameters;
     while (!parametersRange.atEnd()) {
         auto consumeParameter = [&]() -> std::optional<StyleRuleFunction::Parameter> {
@@ -1254,12 +1243,11 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
                 auto isValidDefault = [&] {
                     // "If a default value and a parameter type are both provided, then the default value
                     // must parse successfully according to that parameter type's syntax. Otherwise, the
-                    // @function rule is invalid." A default containing arbitrary substitution functions
-                    // (var(), a dashed-function) is assumed valid at parse time and validated after
-                    // substitution.
-                    if (CSSSubstitutionParser::containsSubstitutionFunctions(defaultRange, m_context))
+                    // rule is invalid." A default containing arbitrary substitution functions (var(), a
+                    // dashed-function) is assumed valid at parse time and validated after substitution.
+                    if (CSSSubstitutionParser::containsSubstitutionFunctions(defaultRange, context))
                         return true;
-                    return CSSPropertyParser::isValidCustomPropertyValueForSyntax(parameter.type, defaultRange, m_context);
+                    return CSSPropertyParser::isValidCustomPropertyValueForSyntax(parameter.type, defaultRange, context);
                 };
                 if (!isValidDefault())
                     return { };
@@ -1275,12 +1263,34 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
 
         auto parameter = consumeParameter();
         if (!parameter)
-            return nullptr;
+            return { };
         parameters.append(*parameter);
 
         if (parametersRange.peek().type() == CommaToken)
             parametersRange.consumeIncludingWhitespace();
     }
+
+    parameters.shrinkToFit();
+    return parameters;
+}
+
+RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
+{
+    if (!m_context.propertySettings.cssFunctionAtRuleEnabled)
+        return nullptr;
+
+    // https://drafts.csswg.org/css-mixins/#function-rule
+    // <@function> = @function <function-token> <function-parameter>#? ) [ returns <css-type> ]?
+
+    if (prelude.peek().type() != FunctionToken)
+        return nullptr;
+
+    auto name = prelude.peek().value().toAtomString();
+    auto parametersRange = CSSPropertyParserHelpers::consumeFunction(prelude);
+
+    auto parameters = consumeFunctionParameters(parametersRange, m_context);
+    if (!parameters)
+        return nullptr;
 
     auto returnType = CSSCustomPropertySyntax::universal();
 
@@ -1301,7 +1311,7 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
     auto functionBody = consumeDeclarationRuleListInNewNestingContext(block, StyleRuleType::Function);
     m_ancestorRuleTypeStack.removeLast();
 
-    return StyleRuleFunction::create(name, WTF::move(parameters), WTF::move(returnType), WTF::move(functionBody));
+    return StyleRuleFunction::create(name, WTF::move(*parameters), WTF::move(returnType), WTF::move(functionBody));
 }
 
 RefPtr<StyleRuleScope> CSSParser::consumeScopeRule(CSSParserTokenRange prelude, CSSParserTokenRange block)

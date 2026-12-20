@@ -1401,6 +1401,7 @@ $(PROJECT_DIR)/css/FontFace.idl
 $(PROJECT_DIR)/css/FontFaceLoadStatus.idl
 $(PROJECT_DIR)/css/FontFaceSet.idl
 $(PROJECT_DIR)/css/FontFaceSource.idl
+$(PROJECT_DIR)/css/FunctionParameter.idl
 $(PROJECT_DIR)/css/LinkStyle.idl
 $(PROJECT_DIR)/css/MediaList.idl
 $(PROJECT_DIR)/css/MediaQueryList.idl
