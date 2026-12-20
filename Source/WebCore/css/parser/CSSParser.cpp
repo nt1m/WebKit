@@ -2010,10 +2010,16 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
                     break;
                 auto lastAncestor = lastAncestorRuleType();
                 ASSERT(lastAncestor);
-                if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isAllowedInStyleRuleBody())
+                bool isAllowed = [&] {
+                    if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isAllowedInStyleRuleBody())
+                        return false;
+                    return !isInPrivateBody() || rule->isAllowedInPrivateRuleBody();
+                }();
+                if (!isAllowed) {
+                    if (useObserver)
+                        observerWrapper->observer().discardRule(observerWrapper->startOffset(initialRange));
                     break;
-                if (isInPrivateBody() && !rule->isAllowedInPrivateRuleBody())
-                    break;
+                }
                 storeDeclarations();
                 topContext().m_parsedRules.append(rule.releaseNonNull());
             } else {
