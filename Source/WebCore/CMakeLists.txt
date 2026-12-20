@@ -1073,6 +1073,7 @@ set(WebCore_NON_SVG_IDL_FILES
     css/CSSPaintSize.idl
     css/CSSPositionTryDescriptors.idl
     css/CSSPositionTryRule.idl
+    css/CSSPrivateRule.idl
     css/CSSPropertyRule.idl
     css/CSSRule.idl
     css/CSSRuleList.idl

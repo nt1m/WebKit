@@ -66,6 +66,7 @@ class StyleRuleMixin;
 class StyleRuleNamespace;
 class StyleRulePage;
 class StyleRulePositionTry;
+class StyleRulePrivate;
 class StyleRuleSupports;
 class StyleRuleViewTransition;
 #if ENABLE(SPATIAL_PORTAL)
@@ -186,6 +187,7 @@ private:
     RefPtr<StyleRuleApply> consumeApplyRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block);
     RefPtr<StyleRuleContents> consumeContentsRule(CSSParserTokenRange prelude, std::optional<CSSParserTokenRange> block);
     Vector<Ref<StyleRuleBase>> consumeNestedDeclarationsBlock(CSSParserTokenRange block);
+    RefPtr<StyleRulePrivate> consumePrivateRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
 #if ENABLE(SPATIAL_PORTAL)
     RefPtr<StyleRuleEnvironmentMap> consumeEnvironmentMapRule(CSSParserTokenRange prelude, CSSParserTokenRange block);
 #endif
@@ -231,7 +233,7 @@ private:
 
     bool isStyleNestedContext() const
     {
-        return !m_ancestorRuleTypeStack.isEmpty() && m_ancestorRuleTypeStack.last() != CSSParserEnum::NestedContextType::Function;
+        return !m_ancestorRuleTypeStack.isEmpty() && m_ancestorRuleTypeStack.last() != CSSParserEnum::NestedContextType::Function && m_ancestorRuleTypeStack.last() != CSSParserEnum::NestedContextType::Private;
     }
 
     bool isFunctionNestedContext() const
@@ -248,6 +250,8 @@ private:
     {
         return m_ancestorRuleTypeStack.contains(CSSParserEnum::NestedContextType::Mixin);
     }
+
+    bool isInPrivateBody() const;
 
     // FIXME: we could unify all those into a single stack data structure.
     // https://bugs.webkit.org/show_bug.cgi?id=265566

@@ -100,8 +100,27 @@ bool CSSRule::isInMixinBody() const
     return false;
 }
 
+bool CSSRule::isInPrivateRule() const
+{
+    return styleRuleType() == StyleRuleType::Private || nestedContext() == CSSParserEnum::NestedContextType::Private;
+}
+
+CSSParserContext CSSRule::parserContextForDeclarations() const
+{
+    auto context = parserContext();
+    if (isInPrivateRule())
+        context.enclosingRuleType = StyleRuleType::Private;
+    return context;
+}
+
 CSSParserEnum::NestedContext CSSRule::nestedContext() const
 {
+    // A @private rule only contains declarations and some at-rules, so there is no style rule between it and the rules in it.
+    for (RefPtr parentRule = this->parentRule(); parentRule; parentRule = parentRule->parentRule()) {
+        if (parentRule->styleRuleType() == StyleRuleType::Private)
+            return CSSParserEnum::NestedContextType::Private;
+    }
+
     for (RefPtr parentRule = this->parentRule(); parentRule; parentRule = parentRule->parentRule()) {
         // A mixin body is parsed like the body of a style rule.
         if (is<CSSStyleRule>(*parentRule) || is<CSSMixinRule>(*parentRule))

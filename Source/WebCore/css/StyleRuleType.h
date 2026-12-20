@@ -64,8 +64,9 @@ enum class StyleRuleType : uint8_t {
     ApplyBlock,
     ContentsStatement,
     ContentsBlock,
+    Private,
 
-    HighestEnumValue = ContentsBlock,
+    HighestEnumValue = Private,
 };
 
 static constexpr auto firstUnexposedStyleRuleType = StyleRuleType::ViewTransition;

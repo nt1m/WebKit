@@ -32,7 +32,7 @@
     const secondFrame = await loadFrame(t);
     const firstRule = getPrivateRule(firstFrame);
     const secondRule = getPrivateRule(secondFrame);
-    const expected = '@private { --x <length>: 10px; }';
+    const expected = '@private { --x: 10px; }';
 
     assert_equals(firstRule.cssText, expected);
     assert_equals(secondRule.cssText, expected);

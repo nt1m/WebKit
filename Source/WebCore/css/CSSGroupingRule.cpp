@@ -72,19 +72,23 @@ ExceptionOr<unsigned> CSSGroupingRule::insertRule(const String& ruleString, unsi
             ASSERT_NOT_REACHED(); // This is handled in CSSStyleRule.
             return CSSParserEnum::NestedContextType::Style;
         }
+        // Find the context in the ancestor chain, where the restrictions of a @private rule apply to all the rules in it.
+        auto ancestorContext = nestedContext();
+        if (ancestorContext == CSSParserEnum::NestedContextType::Private)
+            return ancestorContext;
         if (m_groupRule->isScopeRule())
             return CSSParserEnum::NestedContextType::Scope;
         if (m_groupRule->isMixinRule())
             return CSSParserEnum::NestedContextType::Mixin;
-        // Find the context in the ancestor chain.
-        return nestedContext();
+        return ancestorContext;
     }();
+    bool isInPrivateRule = nestedContextWithCurrentRule == CSSParserEnum::NestedContextType::Private;
     RefPtr newRule = CSSParser::parseRule(ruleString, parserContext(), styleSheet ? protect(styleSheet->contents()).ptr() : nullptr, CSSParser::AllowedRules::ImportRules, nestedContextWithCurrentRule);
     if (!newRule) {
         // CSSNestedDeclarations parsing is allowed if there is an ancestor style rule or an ancestor scope rule.
         if (!nestedContextWithCurrentRule)
             return Exception { ExceptionCode::SyntaxError };
-        newRule = CSSParser::parseNestedDeclarations(ruleString, parserContext());
+        newRule = CSSParser::parseNestedDeclarations(ruleString, parserContextForDeclarations());
         if (!newRule)
             return Exception { ExceptionCode::SyntaxError };
     }
@@ -100,7 +104,7 @@ ExceptionOr<unsigned> CSSGroupingRule::insertRule(const String& ruleString, unsi
         return Exception { ExceptionCode::HierarchyRequestError };
     }
 
-    if ((hasStyleRuleAncestor() || m_groupRule->isMixinRule()) && !newRule->isAllowedInStyleRuleBody())
+    if (isInPrivateRule ? !newRule->isAllowedInPrivateRuleBody() : (hasStyleRuleAncestor() || m_groupRule->isMixinRule()) && !newRule->isAllowedInStyleRuleBody())
         return Exception { ExceptionCode::HierarchyRequestError };
 
     // The blocks of @apply and @contents are declaration lists.

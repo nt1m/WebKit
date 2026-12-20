@@ -46,6 +46,7 @@
 #include "CSSNestedDeclarations.h"
 #include "CSSPageRule.h"
 #include "CSSPositionTryRule.h"
+#include "CSSPrivateRule.h"
 #include "CSSPropertyRule.h"
 #include "CSSScopeRule.h"
 #include "CSSSerializationContext.h"
@@ -80,6 +81,7 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleBase);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRule);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleWithNesting);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleNestedDeclarations);
+DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRulePrivate);
 
 #define WEBCORE_CHECK_STYLE_RULE_CLASS(Class, BaseClass, Type) \
     static_assert(std::derived_from<Class, BaseClass>, #Class " does not derive from " #BaseClass);
@@ -138,6 +140,9 @@ Ref<CSSRule> StyleRuleBase::createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRu
 {
     // FIXME: const_cast is required here because a wrapper for a style rule can be used to *modify* the style rule's selector; use of const in the style system is thus inaccurate.
     auto wrapper = switchOnType(const_cast<StyleRuleBase&>(*this),
+        [&](StyleRulePrivate& rule) -> Ref<CSSRule> {
+            return CSSPrivateRule::create(rule, parentSheet);
+        },
         [&](StyleRuleWithNesting& rule) -> Ref<CSSRule> {
             return CSSStyleRule::create(rule, parentSheet);
         },
@@ -410,9 +415,30 @@ StyleRuleNestedDeclarations::StyleRuleNestedDeclarations(Ref<StyleProperties>&& 
     setType(StyleRuleType::NestedDeclarations);
 }
 
+Ref<StyleRulePrivate> StyleRulePrivate::create(Ref<StyleProperties>&& properties, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&& nestedRules)
+{
+    return adoptRef(*new StyleRulePrivate(WTF::move(properties), hasDocumentSecurityOrigin, WTF::move(nestedRules)));
+}
+
+StyleRulePrivate::StyleRulePrivate(Ref<StyleProperties>&& properties, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&& nestedRules)
+    : StyleRuleWithNesting(WTF::move(properties), hasDocumentSecurityOrigin, { }, WTF::move(nestedRules))
+{
+    setType(StyleRuleType::Private);
+}
+
 String StyleRuleNestedDeclarations::debugDescription() const
 {
     return makeString("StyleRuleNestedDeclarations ["_s, protect(properties())->asText(CSS::defaultSerializationContext()), ']');
+}
+
+String StyleRulePrivate::debugDescription() const
+{
+    StringBuilder builder;
+    builder.append(" StyleRulePrivate ["_s, protect(properties())->asText(CSS::defaultSerializationContext()));
+    for (auto& rule : nestedRules())
+        builder.append(rule->debugDescription());
+    builder.append(']');
+    return builder.toString();
 }
 
 StyleRulePage::~StyleRulePage() = default;
@@ -674,6 +700,10 @@ Ref<StyleRuleNamespace> StyleRuleNamespace::create(const AtomString& prefix, con
 void StyleRuleBase::invalidateResolvedSelectorListRecursively()
 {
     switchOnType(*this,
+        [](StyleRulePrivate& rule) {
+            for (Ref child : rule.nestedRules())
+                child->invalidateResolvedSelectorListRecursively();
+        },
         [](StyleRuleWithNesting& rule) {
             rule.adoptSelectorList({ });
             for (Ref child : rule.nestedRules())

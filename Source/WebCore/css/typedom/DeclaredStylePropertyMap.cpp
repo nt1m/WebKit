@@ -109,7 +109,7 @@ bool DeclaredStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, co
 
     CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     bool didFailParsing = false;
-    protect(styleRule->mutableProperties())->setProperty(propertyID, value, IsImportant::No, &didFailParsing);
+    protect(styleRule->mutableProperties())->setProperty(propertyID, value, protect(m_ownerRule)->parserContextForDeclarations(), IsImportant::No, &didFailParsing);
     return !didFailParsing;
 }
 
@@ -122,7 +122,7 @@ bool DeclaredStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValu
 
     CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     bool didFailParsing = false;
-    protect(styleRule->mutableProperties())->setProperty(propertyID, value->cssText(CSS::defaultSerializationContext()), IsImportant::No, &didFailParsing);
+    protect(styleRule->mutableProperties())->setProperty(propertyID, value->cssText(CSS::defaultSerializationContext()), protect(m_ownerRule)->parserContextForDeclarations(), IsImportant::No, &didFailParsing);
     return !didFailParsing;
 }
 

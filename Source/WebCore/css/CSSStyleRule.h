@@ -35,7 +35,7 @@ class StyleRule;
 class StyleRuleWithNesting;
 class StyleRuleCSSStyleProperties;
 
-class CSSStyleRule final : public CSSRule {
+class CSSStyleRule : public CSSRule {
 public:
     static Ref<CSSStyleRule> create(StyleRule& rule, CSSStyleSheet* sheet) { return adoptRef(*new CSSStyleRule(rule, sheet)); }
     static Ref<CSSStyleRule> create(StyleRuleWithNesting& rule, CSSStyleSheet* sheet) { return adoptRef(* new CSSStyleRule(rule, sheet)); };
@@ -58,11 +58,13 @@ public:
 
     NODELETE StylePropertyMap& styleMap();
 
-private:
-    CSSStyleRule(StyleRule&, CSSStyleSheet*);
+protected:
     CSSStyleRule(StyleRuleWithNesting&, CSSStyleSheet*);
 
-    StyleRuleType styleRuleType() const final { return StyleRuleType::Style; }
+private:
+    CSSStyleRule(StyleRule&, CSSStyleSheet*);
+
+    StyleRuleType styleRuleType() const override { return StyleRuleType::Style; }
     String cssText() const final;
     String cssText(const CSS::SerializationContext&) const final;
     String cssTextInternal(StringBuilder& declarations, StringBuilder& rules) const;
@@ -84,4 +86,7 @@ private:
 
 } // namespace WebCore
 
-SPECIALIZE_TYPE_TRAITS_CSS_RULE(CSSStyleRule, StyleRuleType::Style)
+// CSSPrivateRule inherits CSSStyleRule.
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::CSSStyleRule)
+    static bool isType(const WebCore::CSSRule& rule) { return rule.styleRuleType() == WebCore::StyleRuleType::Style || rule.styleRuleType() == WebCore::StyleRuleType::Private; }
+SPECIALIZE_TYPE_TRAITS_END()

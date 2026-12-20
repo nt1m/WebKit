@@ -150,6 +150,7 @@ namespace WebCore {
     macro(CSSPerspective) \
     macro(CSSPositionTryDescriptors) \
     macro(CSSPositionTryRule) \
+    macro(CSSPrivateRule) \
     macro(CSSRGB) \
     macro(CSSRotate) \
     macro(CSSScale) \

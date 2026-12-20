@@ -117,6 +117,11 @@ String CSSStyleRule::selectorText() const
 
 void CSSStyleRule::setSelectorText(const String& selectorText)
 {
+    // A @private rule has no selector, and setting one does nothing.
+    // https://github.com/w3c/csswg-drafts/issues/14427
+    if (m_styleRule->isPrivateRule())
+        return;
+
     // FIXME: getMatchedCSSRules can return CSSStyleRules that are missing parent stylesheet pointer while
     // referencing StyleRules that are part of stylesheet. Disallow mutations in this case.
     if (!parentStyleSheet())
@@ -195,7 +200,7 @@ void CSSStyleRule::cssTextForRulesWithReplacementURLs(StringBuilder& rules, cons
 String CSSStyleRule::cssTextInternal(StringBuilder& declarations, StringBuilder& rules) const
 {
     StringBuilder builder;
-    builder.append(selectorText(), " {"_s);
+    builder.append(m_styleRule->isPrivateRule() ? "@private"_s : selectorText(), " {"_s);
 
     if (declarations.isEmpty() && rules.isEmpty()) {
         builder.append(" }"_s);
@@ -243,14 +248,15 @@ ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigne
         return Exception { ExceptionCode::IndexSizeError };
 
     RefPtr styleSheet = parentStyleSheet();
-    auto nestedContext = isInMixinBody() ? CSSParserEnum::NestedContextType::Mixin : CSSParserEnum::NestedContextType::Style;
+    bool isPrivateRule = m_styleRule->isPrivateRule();
+    auto nestedContext = isPrivateRule ? CSSParserEnum::NestedContextType::Private : isInMixinBody() ? CSSParserEnum::NestedContextType::Mixin : CSSParserEnum::NestedContextType::Style;
     RefPtr newRule = CSSParser::parseRule(ruleString, parserContext(), styleSheet ? protect(styleSheet->contents()).ptr() : nullptr, CSSParser::AllowedRules::ImportRules, nestedContext);
     if (!newRule) {
-        newRule = CSSParser::parseNestedDeclarations(ruleString, parserContext());
+        newRule = CSSParser::parseNestedDeclarations(ruleString, parserContextForDeclarations());
         if (!newRule)
             return Exception { ExceptionCode::SyntaxError };
     }
-    if (!newRule->isAllowedInStyleRuleBody())
+    if (isPrivateRule ? !newRule->isAllowedInPrivateRuleBody() : !newRule->isAllowedInStyleRuleBody())
         return Exception { ExceptionCode::HierarchyRequestError };
 
     CSSStyleSheet::RuleMutationScope mutationScope(this);

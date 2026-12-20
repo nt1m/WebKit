@@ -306,6 +306,10 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
             addMixinContents(uncheckedDowncast<StyleRuleContents>(rule));
         return;
 
+    case StyleRuleType::Private:
+        // FIXME: Add the private properties, and the cascade layers in the @private rule.
+        return;
+
     case StyleRuleType::Import:
     case StyleRuleType::Margin:
     case StyleRuleType::Namespace:

@@ -5309,6 +5309,7 @@
 		BC46C1FF0C0DDC8F0020CFC3 /* JSCSSImportRule.h in Headers */ = {isa = PBXBuildFile; fileRef = BC46C1F50C0DDC8F0020CFC3 /* JSCSSImportRule.h */; };
 		BC46C2010C0DDC8F0020CFC3 /* JSCSSMediaRule.h in Headers */ = {isa = PBXBuildFile; fileRef = BC46C1F70C0DDC8F0020CFC3 /* JSCSSMediaRule.h */; };
 		62E8BBEEC7F13AF78E4D7149 /* JSCSSMixinRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 7DFA55BA5553B42F3DD95512 /* JSCSSMixinRule.h */; };
+		56F7BE17A027107E874BB1A6 /* JSCSSPrivateRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B3647C1B9BBEEA64578D8E8 /* JSCSSPrivateRule.h */; };
 		BC46C2030C0DDC8F0020CFC3 /* JSCSSPageRule.h in Headers */ = {isa = PBXBuildFile; fileRef = BC46C1F90C0DDC8F0020CFC3 /* JSCSSPageRule.h */; };
 		BC46C2070C0DDCA10020CFC3 /* JSCSSStyleRule.h in Headers */ = {isa = PBXBuildFile; fileRef = BC46C2050C0DDCA10020CFC3 /* JSCSSStyleRule.h */; };
 		BC4918C70BFEA050009D6316 /* JSHTMLFrameElement.h in Headers */ = {isa = PBXBuildFile; fileRef = BC4918C10BFEA050009D6316 /* JSHTMLFrameElement.h */; };
@@ -7246,6 +7247,7 @@
 		EE042904F1A0DE0100A1B2C3 /* JSDOMBindingFacade.h in Headers */ = {isa = PBXBuildFile; fileRef = EE042902F1A0DE0100A1B2C3 /* JSDOMBindingFacade.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EE0730583035331700B23328 /* StyleResolvedColors.h in Headers */ = {isa = PBXBuildFile; fileRef = EE073056303532EF00B23328 /* StyleResolvedColors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EE0C7E042CE845CB0043DAF8 /* CSSPositionTryRule.h in Headers */ = {isa = PBXBuildFile; fileRef = EE0C7E002CE845CB0043DAF8 /* CSSPositionTryRule.h */; };
+		B6CE86E13ED5C341C7ED7517 /* CSSPrivateRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 03319BEBE2F07501A5D280A8 /* CSSPrivateRule.h */; };
 		EE0D3C492D2F4B4C00072978 /* StageModeOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = EE0D3C482D2F4AE600072978 /* StageModeOperations.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EE1A93AA2F2AE00A0054FAE4 /* NavigationActivation.h in Headers */ = {isa = PBXBuildFile; fileRef = DFD9B92D2C29D16200E10B53 /* NavigationActivation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EE1A93AB2F2AE7D20054FAE4 /* NavigationHistoryEntry.h in Headers */ = {isa = PBXBuildFile; fileRef = A9C6E65D0D7400B4006442E9 /* NavigationHistoryEntry.h */; };
@@ -19886,6 +19888,8 @@
 		BC46C1F70C0DDC8F0020CFC3 /* JSCSSMediaRule.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSCSSMediaRule.h; sourceTree = "<group>"; };
 		53B7BFA7D476CE26E10ABEBC /* JSCSSMixinRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSMixinRule.cpp; sourceTree = "<group>"; };
 		7DFA55BA5553B42F3DD95512 /* JSCSSMixinRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSMixinRule.h; sourceTree = "<group>"; };
+		D56A808864FF5E1DA8AFBFCA /* JSCSSPrivateRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSPrivateRule.cpp; sourceTree = "<group>"; };
+		9B3647C1B9BBEEA64578D8E8 /* JSCSSPrivateRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSCSSPrivateRule.h; sourceTree = "<group>"; };
 		BC46C1F80C0DDC8F0020CFC3 /* JSCSSPageRule.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSPageRule.cpp; sourceTree = "<group>"; };
 		BC46C1F90C0DDC8F0020CFC3 /* JSCSSPageRule.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSCSSPageRule.h; sourceTree = "<group>"; };
 		BC46C2040C0DDCA10020CFC3 /* JSCSSStyleRule.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSStyleRule.cpp; sourceTree = "<group>"; };
@@ -23673,6 +23677,9 @@
 		EE073056303532EF00B23328 /* StyleResolvedColors.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleResolvedColors.h; sourceTree = "<group>"; };
 		EE073057303532EF00B23328 /* StyleResolvedColors.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleResolvedColors.cpp; sourceTree = "<group>"; };
 		EE0C7E002CE845CB0043DAF8 /* CSSPositionTryRule.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSPositionTryRule.h; sourceTree = "<group>"; };
+		1D4F14AB8BBC1A7D95E2E9B1 /* CSSPrivateRule.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSPrivateRule.cpp; sourceTree = "<group>"; };
+		03319BEBE2F07501A5D280A8 /* CSSPrivateRule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSPrivateRule.h; sourceTree = "<group>"; };
+		E3C473ADE2F0FECFBADDB2B6 /* CSSPrivateRule.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CSSPrivateRule.idl; sourceTree = "<group>"; };
 		EE0C7E012CE845CB0043DAF8 /* CSSPositionTryRule.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSPositionTryRule.cpp; sourceTree = "<group>"; };
 		EE0C7E022CE845CB0043DAF8 /* CSSPositionTryRule.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = CSSPositionTryRule.idl; sourceTree = "<group>"; };
 		EE0D3C482D2F4AE600072978 /* StageModeOperations.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StageModeOperations.h; sourceTree = "<group>"; };
@@ -36097,6 +36104,8 @@
 				94E839541DFB2BA6007BC6A7 /* JSCSSNamespaceRule.h */,
 				BC46C1F80C0DDC8F0020CFC3 /* JSCSSPageRule.cpp */,
 				BC46C1F90C0DDC8F0020CFC3 /* JSCSSPageRule.h */,
+				D56A808864FF5E1DA8AFBFCA /* JSCSSPrivateRule.cpp */,
+				9B3647C1B9BBEEA64578D8E8 /* JSCSSPrivateRule.h */,
 				E4E38802294E226A00C6EC1B /* JSCSSPropertyRule.cpp */,
 				E4E38801294E226A00C6EC1B /* JSCSSPropertyRule.h */,
 				14CF7B3109F6ECD700EB3665 /* JSCSSRule.cpp */,
@@ -42740,6 +42749,9 @@
 				BC3B7A1C2DB55F9B00C7A692 /* CSSPositionValue.h */,
 				A80E6CDB0A1989CA007FB8C5 /* CSSPrimitiveValue.cpp */,
 				A80E6CBC0A1989CA007FB8C5 /* CSSPrimitiveValue.h */,
+				1D4F14AB8BBC1A7D95E2E9B1 /* CSSPrivateRule.cpp */,
+				03319BEBE2F07501A5D280A8 /* CSSPrivateRule.h */,
+				E3C473ADE2F0FECFBADDB2B6 /* CSSPrivateRule.idl */,
 				0FA0852B1E6FB55A00975FDD /* CSSProperties.json */,
 				A80E6CCD0A1989CA007FB8C5 /* CSSProperty.cpp */,
 				A80E6CD50A1989CA007FB8C5 /* CSSProperty.h */,
@@ -45961,6 +45973,7 @@
 				BCB271FF2CC1E6CD00265123 /* CSSPrimitiveNumericTypes.h in Headers */,
 				BCD67C082D1C66420079EB9C /* CSSPrimitiveNumericUnits.h in Headers */,
 				A80E6CE60A1989CA007FB8C5 /* CSSPrimitiveValue.h in Headers */,
+				B6CE86E13ED5C341C7ED7517 /* CSSPrivateRule.h in Headers */,
 				A80E6CFF0A1989CA007FB8C5 /* CSSProperty.h in Headers */,
 				BC3BEDBC2DD56E38004E87D7 /* CSSPropertyInitialValues.h in Headers */,
 				656580F409D12B20000E61D7 /* CSSPropertyNames.h in Headers */,
@@ -47455,6 +47468,7 @@
 				62E8BBEEC7F13AF78E4D7149 /* JSCSSMixinRule.h in Headers */,
 				94E839561DFB2BC4007BC6A7 /* JSCSSNamespaceRule.h in Headers */,
 				BC46C2030C0DDC8F0020CFC3 /* JSCSSPageRule.h in Headers */,
+				56F7BE17A027107E874BB1A6 /* JSCSSPrivateRule.h in Headers */,
 				E4E38803294E226B00C6EC1B /* JSCSSPropertyRule.h in Headers */,
 				14CF7B3409F6ECD700EB3665 /* JSCSSRule.h in Headers */,
 				AD726FEF16DA11F5003A4E6D /* JSCSSRuleCustom.h in Headers */,

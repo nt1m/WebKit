@@ -1042,6 +1042,7 @@ css/CSSPositionTryDescriptors.cpp
 css/CSSPositionTryRule.cpp
 css/CSSPositionValue.cpp
 css/CSSPrimitiveValue.cpp @header:RenderStyleGetters
+css/CSSPrivateRule.cpp
 css/CSSProperty.cpp
 css/CSSPropertyInitialValues.cpp
 css/CSSPropertyRule.cpp
@@ -4147,6 +4148,7 @@ JSCSSPaintSize.cpp
 JSCSSPerspective.cpp
 JSCSSPositionTryDescriptors.cpp
 JSCSSPositionTryRule.cpp
+JSCSSPrivateRule.cpp
 JSCSSPropertyRule.cpp
 JSCSSRGB.cpp
 JSCSSRotate.cpp

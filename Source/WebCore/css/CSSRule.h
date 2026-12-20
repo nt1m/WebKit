@@ -64,6 +64,10 @@ public:
     bool hasStyleRuleAncestor() const;
     CSSParserEnum::NestedContext nestedContext() const;
     bool isInMixinBody() const;
+    // A @private rule and the rules in it only allow custom properties.
+    bool isInPrivateRule() const;
+    // The context to parse the declarations of this rule, and of the nested declarations in it.
+    CSSParserContext parserContextForDeclarations() const;
     virtual RefPtr<StyleRuleWithNesting> prepareChildStyleRuleForNesting(StyleRule&);
     virtual void getChildStyleSheets(HashSet<Ref<CSSStyleSheet>>&) { }
 

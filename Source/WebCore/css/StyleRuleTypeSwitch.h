@@ -32,6 +32,7 @@
 namespace WebCore {
 
 // macro(Class, BaseClass, StyleRuleType)
+// The type also belongs to BaseClass and its base classes.
 // StyleRuleBase is the base class of LayerStatement because StyleRuleBase::isGroupRule() is false for it.
 #define WEBCORE_FOR_EACH_STYLE_RULE_CLASS_COMMON(macro) \
     macro(StyleRule, StyleRuleBase, Style) \
@@ -64,7 +65,8 @@ namespace WebCore {
     macro(StyleRuleApply, StyleRuleBase, ApplyStatement) \
     macro(StyleRuleApply, StyleRuleGroup, ApplyBlock) \
     macro(StyleRuleContents, StyleRuleBase, ContentsStatement) \
-    macro(StyleRuleContents, StyleRuleGroup, ContentsBlock)
+    macro(StyleRuleContents, StyleRuleGroup, ContentsBlock) \
+    macro(StyleRulePrivate, StyleRuleWithNesting, Private)
 
 #if ENABLE(SPATIAL_PORTAL)
 #define WEBCORE_FOR_EACH_STYLE_RULE_CLASS_ENVIRONMENT_MAP(macro) \
@@ -86,7 +88,7 @@ using StyleRuleTypeSet = EnumSet<StyleRuleType>;
 template<typename T> inline constexpr StyleRuleTypeSet styleRuleTypes = [] {
     StyleRuleTypeSet types;
 #define WEBCORE_ADD_STYLE_RULE_TYPE(Class, BaseClass, Type) \
-    if constexpr (std::same_as<T, Class> || std::same_as<T, BaseClass> || std::same_as<T, StyleRuleBase>) \
+    if constexpr (std::same_as<T, Class> || std::derived_from<BaseClass, T>) \
         types.add(StyleRuleType::Type);
     WEBCORE_FOR_EACH_STYLE_RULE_CLASS(WEBCORE_ADD_STYLE_RULE_TYPE)
 #undef WEBCORE_ADD_STYLE_RULE_TYPE

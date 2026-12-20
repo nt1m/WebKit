@@ -79,7 +79,7 @@ static void appendImplicitSelectorNestingParentIfNeeded(MutableCSSSelector& sele
 
 static void appendImplicitSelectorIfNeeded(MutableCSSSelector& selector, CSSParserEnum::NestedContextType last)
 {
-    if (last == CSSParserEnum::NestedContextType::Style || last == CSSParserEnum::NestedContextType::Mixin) {
+    if (last == CSSParserEnum::NestedContextType::Style || last == CSSParserEnum::NestedContextType::Mixin || last == CSSParserEnum::NestedContextType::Private) {
         // For a rule inside a style rule, we had the implicit & if it's not there already or if it starts with a combinator > ~ +
         appendImplicitSelectorNestingParentIfNeeded(selector);
     } else if (last == CSSParserEnum::NestedContextType::Scope) {

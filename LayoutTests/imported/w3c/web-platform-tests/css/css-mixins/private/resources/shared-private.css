@@ -1,5 +1,5 @@
 .target {
   @private {
-    --x <length>: 10px;
+    --x: 10px;
   }
 }

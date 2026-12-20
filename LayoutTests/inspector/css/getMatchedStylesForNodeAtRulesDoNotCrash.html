@@ -115,6 +115,12 @@ function test()
         selector: "#target-contents",
     });
 
+    addTestCase({
+        name: "CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Private",
+        description: "Reparsing a stylesheet containing @private rules should not crash the web process.",
+        selector: "#target-private",
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
@@ -288,5 +294,25 @@ function test()
         }
     </style>
     <div id="target-contents"></div>
+
+    <style>
+        .unmatched-private {
+            color: red;
+            @private {
+                /* --x: red; */
+                --y: red;
+                @media (width) {
+                    --z: red;
+                }
+                --w: red;
+            }
+            color: red;
+        }
+
+        #target-private {
+            color: green;
+        }
+    </style>
+    <div id="target-private"></div>
 </body>
 </html>

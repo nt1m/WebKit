@@ -54,24 +54,24 @@
     assert_equals(privateRule.style.getPropertyValue('color'), '');
   }, 'style exposes and mutates private declarations');
 
+  // Private properties are typed with @property rules rather than with types in declarations.
+  // https://github.com/w3c/csswg-drafts/issues/14442
   test(() => {
     const privateRule = getPrivateRule(
-        '.target { @private { --x <length>: 10px; ' +
-        '--color <color>: red; --untyped: 1px; } }');
+        '.target { @private { --untyped: 1px; ' +
+        '@property --x { syntax: "<length>"; inherits: true; initial-value: 10px; } } }');
 
-    const declarations =
-        '--x <length>: 10px; --color <color>: red; --untyped: 1px;';
-    assert_equals(privateRule.style.cssText, declarations);
-    assert_equals(privateRule.cssText, `@private { ${declarations} }`);
-  }, 'style serializes private declarations with inline types');
+    assert_equals(privateRule.style.cssText, '--untyped: 1px;');
+    assert_equals(privateRule.cssRules.length, 1);
+    assert_true(privateRule.cssRules[0] instanceof CSSPropertyRule);
+  }, 'style does not contain the @property rules of the private rule');
 
   test(() => {
     const privateRule = getPrivateRule();
 
     privateRule.style.cssText =
-        '--x <length>: 20px; --bad <length>: red; --y: green';
-    assert_equals(privateRule.style.cssText,
-                  '--x <length>: 20px; --y: green;');
+        '--x: 20px; --bad: red !important; --typed <length>: 1px; --y: green';
+    assert_equals(privateRule.style.cssText, '--x: 20px; --y: green;');
     assert_equals(privateRule.style.getPropertyValue('--x'), '20px');
     assert_equals(privateRule.style.getPropertyValue('--bad'), '');
   }, 'style.cssText uses private declaration parsing');
@@ -81,11 +81,14 @@
 
     privateRule.style.color = 'red';
     privateRule.style.opacity = 0.5;
+    // "!important is invalid and causes declaration to be invalid."
+    // https://github.com/w3c/csswg-drafts/issues/14212
     privateRule.style.setProperty('--new', '30px', 'important');
     assert_equals(privateRule.style.getPropertyValue('color'), '');
     assert_equals(privateRule.style.getPropertyValue('opacity'), '');
+    assert_equals(privateRule.style.getPropertyValue('--new'), '');
+    privateRule.style.setProperty('--new', '30px');
     assert_equals(privateRule.style.getPropertyValue('--new'), '30px');
-    assert_equals(privateRule.style.getPropertyPriority('--new'), '');
     privateRule.style.setProperty('--new', '');
     assert_equals(privateRule.style.getPropertyValue('--new'), '');
   }, 'individual style setters preserve private declaration restrictions');

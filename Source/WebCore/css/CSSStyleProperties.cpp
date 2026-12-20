@@ -549,10 +549,11 @@ Ref<MutableStyleProperties> PropertySetCSSStyleProperties::copyProperties() cons
 
 // MARK: - StyleRuleCSSStyleProperties
 
+// The nested declarations in a @private rule have its restrictions.
 StyleRuleCSSStyleProperties::StyleRuleCSSStyleProperties(MutableStyleProperties& propertySet, CSSRule& parentRule)
     : StyleRuleCSSStylePropertiesOwner(propertySet)
     , PropertySetCSSStyleProperties(propertySet)
-    , m_parentRuleType(parentRule.styleRuleType())
+    , m_parentRuleType(parentRule.isInPrivateRule() ? StyleRuleType::Private : parentRule.styleRuleType())
     , m_parentRule(&parentRule)
 {
 }

@@ -265,6 +265,10 @@ bool CSSPropertyParser::parseValue(CSSPropertyID property, IsImportant important
     case StyleRuleType::FunctionDeclarations:
         parseSuccess = consumeFunctionDescriptor(range, context, property, result);
         break;
+    case StyleRuleType::Private:
+        // A @private rule only allows custom properties.
+        parseSuccess = false;
+        break;
 #if ENABLE(SPATIAL_PORTAL)
     case StyleRuleType::EnvironmentMap:
         parseSuccess = consumeEnvironmentMapDescriptor(range, context, property, result);

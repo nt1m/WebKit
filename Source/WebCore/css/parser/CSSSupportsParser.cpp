@@ -291,6 +291,7 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsAtRuleFuncti
     case CSSAtRuleMixin:
     case CSSAtRuleApply:
     case CSSAtRuleContents:
+    case CSSAtRulePrivate:
         return m_parser.context().cssMixinsEnabled ? Supported : Unsupported;
 
     case CSSAtRuleEnvironmentMap:

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<title>CSS @private: CSSOM of the rules in a @private rule</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14427">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function getPrivateRule(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return sheet.cssRules[0].cssRules[0];
+  }
+
+  test(() => {
+    const privateRule = getPrivateRule('.a { @private { --a: 1; @media screen { --b: 2; } --c: 3; } }');
+    const declarations = privateRule.cssRules[1];
+    assert_true(declarations instanceof CSSNestedDeclarations);
+    declarations.style.color = 'red';
+    declarations.style.setProperty('--d', '4', 'important');
+    declarations.style.setProperty('--e', '5');
+    assert_equals(declarations.style.cssText, '--c: 3; --e: 5;');
+  }, 'The nested declarations of a @private rule only allow custom properties without !important');
+
+  test(() => {
+    const privateRule = getPrivateRule('.a { @private { @media screen { --b: 2; } } }');
+    const declarations = privateRule.cssRules[0].cssRules[0];
+    declarations.style.cssText = 'color: blue; --e: 5 !important; --f: 6';
+    assert_equals(declarations.style.cssText, '--f: 6;');
+  }, 'The declarations in a nested group rule of a @private rule only allow custom properties without !important');
+
+  test(() => {
+    const privateRule = getPrivateRule('.a { @private { @media screen { } } }');
+    const mediaRule = privateRule.cssRules[0];
+    assert_equals(mediaRule.insertRule('--x: 1px'), 0);
+    assert_true(mediaRule.cssRules[0] instanceof CSSNestedDeclarations);
+    assert_equals(mediaRule.cssRules[0].cssText, '--x: 1px;');
+    assert_throws_dom('SyntaxError', () => mediaRule.insertRule('color: red'));
+    assert_equals(mediaRule.insertRule('@property --y { syntax: "<length>"; inherits: true; initial-value: 1px; }', 1), 1);
+    assert_true(mediaRule.cssRules[1] instanceof CSSPropertyRule);
+    assert_equals(mediaRule.insertRule('@media print { }', 2), 2);
+    assert_throws_dom('HierarchyRequestError', () => mediaRule.insertRule('& { --z: 1px; }'));
+    assert_throws_dom('SyntaxError', () => mediaRule.insertRule('@private { --z: 1px; }'));
+  }, 'Rules can be inserted into a nested group rule of a @private rule with its restrictions');
+
+  test(() => {
+    const privateRule = getPrivateRule('.a { @private { @scope (.b) { --b: 2; } } }');
+    const scopeRule = privateRule.cssRules[0];
+    assert_true(scopeRule instanceof CSSScopeRule);
+    const declarations = scopeRule.cssRules[0];
+    declarations.style.color = 'red';
+    assert_equals(declarations.style.cssText, '--b: 2;');
+    assert_throws_dom('HierarchyRequestError', () => scopeRule.insertRule('& { --c: 1px; }'));
+  }, 'A @scope rule in a @private rule has its restrictions');
+
+  test(() => {
+    const privateRule = getPrivateRule('.a { @private { --x: 1px; } }');
+    privateRule.styleMap.set('--x', '2px');
+    assert_throws_js(TypeError, () => privateRule.styleMap.set('color', 'red'));
+    assert_equals(privateRule.cssText, '@private { --x: 2px; }');
+  }, 'The styleMap of a @private rule only allows custom properties');
+</script>

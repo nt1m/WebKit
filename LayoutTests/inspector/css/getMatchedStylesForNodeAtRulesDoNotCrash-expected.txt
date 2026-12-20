@@ -80,3 +80,9 @@ PASS: Selector text should be "#target-contents".
 PASS: Style text should be "color: green;".
 PASS: Did not crash while building matched styles for the stylesheet.
 
+-- Running test case: CSS.getMatchedStyleForNode.AtRulesDoNotCrash.Private
+PASS: Should have 1 authored rule.
+PASS: Selector text should be "#target-private".
+PASS: Style text should be "color: green;".
+PASS: Did not crash while building matched styles for the stylesheet.
+

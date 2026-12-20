@@ -21,26 +21,28 @@
   // Basic declarations.
   testSerialization('Empty @private rule', '@private { }');
   testSerialization('Untyped variable with a default', '@private { --x: red; }');
-  testSerialization('Multiple variables', '@private { --a: red; --b <color>: green; }');
+  testSerialization('Multiple variables', '@private { --a: red; --b: green; }');
   testSerialization('Repeated variable name', '@private { --x: 1px; --x: 2px; }',
                                                '@private { --x: 2px; }');
-  testSerialization('Trailing whitespace is omitted', '@private { --a    ; --b: 1px    ; --c <length>    ; --d <length>: 2px    ; }',
-                                                      '@private { --b: 1px; --d <length>: 2px; }');
+  testSerialization('Trailing whitespace is omitted', '@private { --a    ; --b: 1px    ; --d: 2px    ; }',
+                                                      '@private { --b: 1px; --d: 2px; }');
 
-  // Types.
-  testSerialization('Typed variable with a default', '@private { --x <length>: 10px; }');
-  testSerialization('Multi-component type', '@private { --x type(<length> | <color>): 1px; }');
-  testSerialization('Single-component type() is unwrapped', '@private { --x type(<length>): 10px; }', '@private { --x <length>: 10px; }');
+  // Registrations.
+  // Private properties are typed with @property rules rather than with types in declarations.
+  // https://github.com/w3c/csswg-drafts/issues/14442
+  testSerialization('@property rule', '@private { @property --x { syntax: "<length>"; inherits: true; initial-value: 10px; } }',
+                                      '@private {\n  @property --x { syntax: "<length>"; inherits: true; initial-value: 10px; }\n}');
+  testSerialization('@property rule after a declaration', '@private { --a: red; @property --x { syntax: "<color>"; inherits: true; initial-value: green; } }',
+                                                          '@private {\n  --a: red;\n  @property --x { syntax: "<color>"; inherits: true; initial-value: green; }\n}');
+  testSerialization('A typed declaration is invalid', '@private { --x <length>: 10px; --y: 1px; }', '@private { --y: 1px; }');
 
   // Values and escaping.
   testSerialization('Structured default value', '@private { --x: var(--fallback, rgb(1, 2, 3)); }');
   testSerialization('Escaped variable name', '@private { --escaped-\\9 -tab: 1px; }');
-  testSerialization('Escaped custom-ident type', '@private { --x I\\ dent: I\\ dent; }');
 
   // Invalid declarations.
   testSerialization('An all-invalid block serializes as an empty rule', '@private { color: red; }', '@private { }');
   testSerialization('Invalid declarations are omitted', '@private { --x: green; background: red; }', '@private { --x: green; }');
   testSerialization('A variable without a value is omitted', '@private { --x; }', '@private { }');
-  testSerialization('A typed variable without a value is omitted', '@private { --x <length>; }', '@private { }');
   testSerialization('!important declaration is omitted', '@private { --x: 1px; --y: 2px !important; }', '@private { --x: 1px; }');
 </script>

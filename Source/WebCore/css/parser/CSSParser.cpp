@@ -90,6 +90,7 @@
 #include <bitset>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 
@@ -535,6 +536,8 @@ RefPtr<StyleRuleBase> CSSParser::consumeAtRule(CSSParserTokenRange& range, Allow
         return consumeApplyRule(prelude, block);
     case CSSAtRuleContents:
         return consumeContentsRule(prelude, block);
+    case CSSAtRulePrivate:
+        return consumePrivateRule(prelude, block);
 #if ENABLE(SPATIAL_PORTAL)
     case CSSAtRuleEnvironmentMap:
         return consumeEnvironmentMapRule(prelude, block);
@@ -767,9 +770,14 @@ Vector<Ref<StyleRuleBase>> CSSParser::consumeNestedGroupRules(CSSParserTokenRang
     Vector<Ref<StyleRuleBase>> rules;
     // Declarations are allowed if there is either a parent style rule or parent scope rule.
     // https://drafts.csswg.org/css-cascade-6/#scoped-declarations
-    if (isStyleNestedContext()) {
+    if (bool isInPrivateBody = this->isInPrivateBody(); isInPrivateBody || isStyleNestedContext()) {
         runInNewNestingContext([&] {
-            consumeStyleBlock(block, StyleRuleType::Style, ParsingStyleDeclarationsInRuleList::Yes);
+            // "A @private rule can only contain custom properties, nested group rules (in which case it passes this same
+            // restriction to their contents), and @property rules."
+            if (isInPrivateBody)
+                consumeBlockContent(block, StyleRuleType::Private, { BlockAllowedRule::Declarations, BlockAllowedRule::AtRules }, ParsingStyleDeclarationsInRuleList::Yes);
+            else
+                consumeStyleBlock(block, StyleRuleType::Style, ParsingStyleDeclarationsInRuleList::Yes);
 
             if (!topContext().m_parsedProperties.isEmpty()) {
                 // This at-rule contains orphan declarations, we attach them to a nested declaration rule. Web
@@ -1480,6 +1488,49 @@ RefPtr<StyleRuleContents> CSSParser::consumeContentsRule(CSSParserTokenRange pre
     return StyleRuleContents::createBlock(consumeNestedDeclarationsBlock(*block));
 }
 
+// A @scope nested in a @private rule keeps its restrictions.
+bool CSSParser::isInPrivateBody() const
+{
+    for (auto type : m_ancestorRuleTypeStack | std::views::reverse) {
+        if (type != CSSParserEnum::NestedContextType::Scope)
+            return type == CSSParserEnum::NestedContextType::Private;
+    }
+    return false;
+}
+
+RefPtr<StyleRulePrivate> CSSParser::consumePrivateRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
+{
+    if (!m_context.cssMixinsEnabled)
+        return nullptr;
+
+    // https://drafts.csswg.org/css-mixins/#private
+    // <@private> = @private { <declaration-rule-list> }
+
+    // "The @private rule is only valid nested as a child of a style rule or a nested group rule."
+    if (!hasStyleRuleAncestor() || isInPrivateBody())
+        return nullptr;
+
+    if (!prelude.atEnd())
+        return nullptr;
+
+    if (RefPtr observerWrapper = m_observerWrapper) {
+        observerWrapper->observer().startRuleHeader(StyleRuleType::Private, observerWrapper->startOffset(prelude));
+        observerWrapper->observer().endRuleHeader(observerWrapper->endOffset(prelude));
+    }
+
+    RefPtr<StyleProperties> properties;
+    Vector<Ref<StyleRuleBase>> nestedRules;
+    m_ancestorRuleTypeStack.append(CSSParserEnum::NestedContextType::Private);
+    runInNewNestingContext([&] {
+        consumeDeclarationRuleList(block, StyleRuleType::Private);
+        nestedRules = WTF::move(topContext().m_parsedRules);
+        properties = createStyleProperties(topContext().m_parsedProperties, m_context.mode);
+    });
+    m_ancestorRuleTypeStack.removeLast();
+
+    return StyleRulePrivate::create(properties.releaseNonNull(), m_context.hasDocumentSecurityOrigin, WTF::move(nestedRules));
+}
+
 RefPtr<StyleRuleScope> CSSParser::consumeScopeRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
 {
     auto preludeRangeCopy = prelude;
@@ -1848,7 +1899,7 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
 
     RefPtr observerWrapper = m_observerWrapper.get();
 
-    bool useObserver = observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page);
+    bool useObserver = observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page || ruleType == StyleRuleType::Private);
     if (useObserver) {
         if (isParsingStyleDeclarationsInRuleList == ParsingStyleDeclarationsInRuleList::No)
             observerWrapper->observer().startRuleBody(observerWrapper->previousTokenStartOffset(range));
@@ -1961,6 +2012,8 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
                 ASSERT(lastAncestor);
                 if ((*lastAncestor == CSSParserEnum::NestedContextType::Style || *lastAncestor == CSSParserEnum::NestedContextType::Mixin) && !rule->isAllowedInStyleRuleBody())
                     break;
+                if (isInPrivateBody() && !rule->isAllowedInPrivateRuleBody())
+                    break;
                 storeDeclarations();
                 topContext().m_parsedRules.append(rule.releaseNonNull());
             } else {
@@ -2061,7 +2114,8 @@ NODELETE static bool ruleDoesNotAllowImportant(StyleRuleType type)
         || type == StyleRuleType::ViewTransition
         || type == StyleRuleType::EnvironmentMap
         || type == StyleRuleType::Function
-        || type == StyleRuleType::FunctionDeclarations;
+        || type == StyleRuleType::FunctionDeclarations
+        || type == StyleRuleType::Private;
 }
 
 // https://drafts.csswg.org/css-syntax/#consume-declaration
@@ -2105,7 +2159,7 @@ auto CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
         consumeDeclarationValue(range, propertyID, important, ruleType);
 
     RefPtr observerWrapper = m_observerWrapper.get();
-    if (observerWrapper&& (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page)) {
+    if (observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page || ruleType == StyleRuleType::Private)) {
         auto startOffset = observerWrapper->startOffset(rangeCopy);
         auto endOffset = observerWrapper->endOffset(rangeCopy);
         bool isImportant = important == IsImportant::Yes;

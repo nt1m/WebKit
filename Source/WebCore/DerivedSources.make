@@ -1078,6 +1078,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/css/CSSPaintSize.idl \
     $(WebCore)/css/CSSPositionTryDescriptors.idl \
     $(WebCore)/css/CSSPositionTryRule.idl \
+    $(WebCore)/css/CSSPrivateRule.idl \
     $(WebCore)/css/CSSPropertyRule.idl \
     $(WebCore)/css/CSSRule.idl \
     $(WebCore)/css/CSSRuleList.idl \

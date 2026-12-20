@@ -68,8 +68,8 @@ public:
     bool isNamespaceRule() const { return type() == StyleRuleType::Namespace; }
     bool isMediaRule() const { return type() == StyleRuleType::Media; }
     bool isPageRule() const { return type() == StyleRuleType::Page; }
-    bool isStyleRule() const { return type() == StyleRuleType::Style || type() == StyleRuleType::StyleWithNesting || type() == StyleRuleType::NestedDeclarations; }
-    bool isStyleRuleWithNesting() const { return type() == StyleRuleType::StyleWithNesting; }
+    bool isStyleRule() const { return type() == StyleRuleType::Style || isStyleRuleWithNesting() || type() == StyleRuleType::NestedDeclarations; }
+    bool isStyleRuleWithNesting() const { return type() == StyleRuleType::StyleWithNesting || type() == StyleRuleType::Private; }
     bool isNestedDeclarationsRule() const { return type() == StyleRuleType::NestedDeclarations; }
     // The rules with a block of child rules, which are StyleRuleGroups.
     bool isGroupRule() const { return type() == StyleRuleType::Media || type() == StyleRuleType::Supports || type() == StyleRuleType::LayerBlock || type() == StyleRuleType::Container || type() == StyleRuleType::Scope || type() == StyleRuleType::StartingStyle || type() == StyleRuleType::Function || type() == StyleRuleType::Mixin || type() == StyleRuleType::ApplyBlock || type() == StyleRuleType::ContentsBlock; }
@@ -84,12 +84,15 @@ public:
     bool isPositionTryRule() const { return type() == StyleRuleType::PositionTry; }
     bool isEnvironmentMapRule() const { return type() == StyleRuleType::EnvironmentMap; }
     bool isMixinRule() const { return type() == StyleRuleType::Mixin; }
+    bool isPrivateRule() const { return type() == StyleRuleType::Private; }
     // The conditional and other group rules that can be nested in a style rule.
     // https://drafts.csswg.org/css-nesting/#nested-group-rules
     bool isNestedGroupRule() const { return type() == StyleRuleType::Media || type() == StyleRuleType::Supports || type() == StyleRuleType::LayerBlock || type() == StyleRuleType::Container || type() == StyleRuleType::Scope || type() == StyleRuleType::StartingStyle; }
     bool isApplyRule() const { return type() == StyleRuleType::ApplyStatement || type() == StyleRuleType::ApplyBlock; }
     bool isContentsRule() const { return type() == StyleRuleType::ContentsStatement || type() == StyleRuleType::ContentsBlock; }
-    bool isAllowedInStyleRuleBody() const { return isStyleRule() || isNestedGroupRule() || isApplyRule() || isContentsRule(); }
+    bool isAllowedInStyleRuleBody() const { return isStyleRule() || isNestedGroupRule() || isApplyRule() || isContentsRule() || isPrivateRule(); }
+    // "A @private rule can only contain custom properties, nested group rules [...], and @property rules."
+    bool isAllowedInPrivateRuleBody() const { return isNestedDeclarationsRule() || isNestedGroupRule() || isPropertyRule(); }
 
     Ref<StyleRuleBase> copy() const;
 
@@ -176,7 +179,7 @@ private:
 };
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleWithNesting);
-class StyleRuleWithNesting final : public StyleRule {
+class StyleRuleWithNesting : public StyleRule {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_COMPACT_ALLOCATED_WITH_HEAP_IDENTIFIER(StyleRuleWithNesting, StyleRuleWithNesting);
 public:
     NODELETE static Ref<StyleRuleWithNesting> create(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, CSSSelectorList&&, Vector<Ref<StyleRuleBase>>&& nestedRules);
@@ -193,10 +196,10 @@ public:
 
     String debugDescription() const;
 protected:
+    StyleRuleWithNesting(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, CSSSelectorList&&, Vector<Ref<StyleRuleBase>>&& nestedRules);
     StyleRuleWithNesting(const StyleRuleWithNesting&);
 
 private:
-    StyleRuleWithNesting(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, CSSSelectorList&&, Vector<Ref<StyleRuleBase>>&& nestedRules);
     StyleRuleWithNesting(StyleRule&&);
 
     Vector<Ref<StyleRuleBase>> m_nestedRules;
@@ -214,6 +217,23 @@ public:
 private:
     explicit StyleRuleNestedDeclarations(Ref<StyleProperties>&&);
     StyleRuleNestedDeclarations(const StyleRuleNestedDeclarations&) = default;
+};
+
+// A @private rule has the custom properties of the elements matching its parent style rule, and no selector.
+// It is a StyleRuleWithNesting so that CSSPrivateRule can be a CSSStyleRule.
+// https://drafts.csswg.org/css-mixins/#private
+DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRulePrivate);
+class StyleRulePrivate final : public StyleRuleWithNesting {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_COMPACT_ALLOCATED_WITH_HEAP_IDENTIFIER(StyleRulePrivate, StyleRulePrivate);
+public:
+    static Ref<StyleRulePrivate> create(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&& nestedRules);
+    Ref<StyleRulePrivate> copy() const { return adoptRef(*new StyleRulePrivate(*this)); }
+
+    String debugDescription() const;
+
+private:
+    StyleRulePrivate(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, Vector<Ref<StyleRuleBase>>&&);
+    StyleRulePrivate(const StyleRulePrivate&) = default;
 };
 
 class StyleRuleFontFace final : public StyleRuleBase {
@@ -554,6 +574,10 @@ SPECIALIZE_TYPE_TRAITS_END()
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleNestedDeclarations)
     static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isNestedDeclarationsRule(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRulePrivate)
+    static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isPrivateRule(); }
 SPECIALIZE_TYPE_TRAITS_END()
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleGroup)

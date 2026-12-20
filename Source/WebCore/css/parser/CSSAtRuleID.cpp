@@ -59,6 +59,7 @@ CSSAtRuleID cssAtRuleID(StringView name)
         { "ornaments"_s,             CSSAtRuleOrnaments },
         { "page"_s,                  CSSAtRulePage },
         { "position-try"_s,          CSSAtRulePositionTry },
+        { "private"_s,               CSSAtRulePrivate },
         { "property"_s,              CSSAtRuleProperty },
         { "scope"_s,                 CSSAtRuleScope },
         { "starting-style"_s,        CSSAtRuleStartingStyle },
