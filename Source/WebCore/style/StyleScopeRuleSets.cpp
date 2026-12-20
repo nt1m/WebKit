@@ -271,6 +271,7 @@ std::optional<DynamicMediaQueryEvaluationChanges> ScopeRuleSets::evaluateDynamic
 void ScopeRuleSets::appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>> styleSheets, MQ::MediaQueryEvaluator* mediaQueryEvaluator, InspectorCSSOMWrappers& inspectorCSSOMWrappers)
 {
     RuleSetBuilder builder(protect(*m_authorStyle), *mediaQueryEvaluator, protect(m_styleResolver).ptr(), RuleSetBuilder::ShrinkToFit::Enable);
+    builder.registerMixins(styleSheets);
 
     RefPtr<CSSStyleSheet> previous;
     for (Ref cssSheet : styleSheets) {

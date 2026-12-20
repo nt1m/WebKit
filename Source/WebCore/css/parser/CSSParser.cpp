@@ -95,8 +95,6 @@
 
 namespace WebCore {
 
-static constexpr auto maximumRuleListNestingLevel = 128;
-
 CSSParser::~CSSParser() = default;
 
 CSSParser::CSSParser(const CSSParserContext& context, StyleSheetContents* styleSheet)

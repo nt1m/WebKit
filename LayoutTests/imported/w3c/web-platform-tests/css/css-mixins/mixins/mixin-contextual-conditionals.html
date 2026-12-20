@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>CSS Mixins: @mixin rules in contextual conditionals</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/12627">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container {
+    container-type: inline-size;
+  }
+  @mixin --container-mixin { color: red; }
+  @container (width < 0) {
+    @mixin --container-mixin { color: green; }
+  }
+  @mixin --scope-mixin { color: red; }
+  @scope (.nowhere) {
+    @mixin --scope-mixin { color: green; }
+  }
+  @mixin --starting-style-mixin { color: red; }
+  @starting-style {
+    @mixin --starting-style-mixin { color: green; }
+  }
+  #container-target { @apply --container-mixin; }
+  #scope-target { @apply --scope-mixin; }
+  #starting-style-target { @apply --starting-style-mixin; }
+</style>
+<div id="container">
+  <div id="container-target"></div>
+  <div id="scope-target"></div>
+  <div id="starting-style-target"></div>
+</div>
+<script>
+  // "Treat contextual conditionals as always true for global rules, i.e. the condition doesn't affect the rule."
+  for (const name of ['container', 'scope', 'starting-style']) {
+    test(() => {
+      const target = document.getElementById(`${name}-target`);
+      assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+    }, `A @mixin in a @${name} rule is defined regardless of the condition`);
+  }
+</script>

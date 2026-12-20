@@ -49,6 +49,7 @@
 #include "StyleResolver.h"
 #include "StyleRule.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleSheetContents.h"
 #include "UserAgentParts.h"
 #include <ranges>
@@ -731,6 +732,11 @@ Vector<Ref<const StyleRuleScope>> RuleSet::scopeRulesFor(const RuleData& ruleDat
 const RefPtr<const StyleRulePositionTry> RuleSet::positionTryRuleForName(const AtomString& name) const
 {
     return m_positionTryRules.get(name);
+}
+
+RefPtr<const StyleRuleMixin> RuleSet::mixinForName(const AtomString& name) const
+{
+    return m_mixins.get(name);
 }
 
 #if ENABLE(SPATIAL_PORTAL)

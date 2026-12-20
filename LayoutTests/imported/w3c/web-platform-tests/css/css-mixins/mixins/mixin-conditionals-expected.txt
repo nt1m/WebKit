@@ -6,8 +6,8 @@ This text should be blue (not green).
 This text should be green.
 This text should be green.
 
-FAIL @media and @supports wrapping mixin declarations assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
-FAIL @container wrapping mixin declarations assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+PASS @media and @supports wrapping mixin declarations
+PASS @container wrapping mixin declarations
 FAIL @media and @supports wrapping @private variables assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
 FAIL @container wrapping @private variables assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
 FAIL @private variables with different containers are not incorrectly cached assert_equals: expected "rgb(0, 0, 255)" but got "rgb(0, 0, 0)"

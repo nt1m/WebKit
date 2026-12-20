@@ -1,0 +1,5 @@
+
+PASS A @mixin in a @container rule is defined regardless of the condition
+PASS A @mixin in a @scope rule is defined regardless of the condition
+PASS A @mixin in a @starting-style rule is defined regardless of the condition
+

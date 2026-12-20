@@ -1,0 +1,6 @@
+
+PASS A mixin added by replaceSync() on a sheet that is not in use is applied
+PASS The cascade layers nested in style rules order the mixins with the same name
+PASS A mixin in an added stylesheet is applied by the existing stylesheets
+PASS A mixin in an added style element is applied by the existing style elements
+

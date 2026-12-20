@@ -105,6 +105,7 @@ StyleSheetContents::StyleSheetContents(const StyleSheetContents& o)
     , m_hasSyntacticallyValidCSSHeader(o.m_hasSyntacticallyValidCSSHeader)
     , m_usesStyleBasedEditability(o.m_usesStyleBasedEditability)
     , m_hasNestingRulesCache(o.m_hasNestingRulesCache)
+    , m_definesMixinsCache(o.m_definesMixinsCache)
     , m_parserContext(o.m_parserContext)
 {
     ASSERT(o.isCacheable());
@@ -269,6 +270,7 @@ void StyleSheetContents::clearRules()
     m_importRules.clear();
     m_namespaceRules.clear();
     m_childRules.clear();
+    clearRuleTraversalCaches();
 }
 
 bool StyleSheetContents::wrapperInsertRule(Ref<StyleRuleBase>&& ruleMoveIn, unsigned index)
@@ -563,6 +565,26 @@ bool StyleSheetContents::hasNestingRules() const
     });
 
     return *m_hasNestingRulesCache;
+}
+
+bool StyleSheetContents::definesMixins() const
+{
+    if (!m_definesMixinsCache) {
+        m_definesMixinsCache = traverseRulesInVector(m_childRules, [](auto& rule) {
+            return rule.type() == StyleRuleType::Mixin;
+        });
+    }
+
+    return *m_definesMixinsCache || std::ranges::any_of(m_importRules, [](auto& importRule) {
+        RefPtr styleSheet = importRule->styleSheet();
+        return styleSheet && styleSheet->definesMixins();
+    });
+}
+
+void StyleSheetContents::clearRuleTraversalCaches()
+{
+    m_hasNestingRulesCache = { };
+    m_definesMixinsCache = { };
 }
 
 bool StyleSheetContents::traverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>& handler) const

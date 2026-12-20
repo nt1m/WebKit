@@ -272,6 +272,11 @@ Ref<StyleRule> StyleRule::copy() const
     return adoptRef(*new StyleRule(*this));
 }
 
+Ref<StyleRule> StyleRule::copyWithSelectorList(CSSSelectorList&& selectors) const
+{
+    return create(m_properties.copyRef(), hasDocumentSecurityOrigin(), WTF::move(selectors));
+}
+
 MutableStyleProperties& StyleRule::mutableProperties()
 {
     if (!is<MutableStyleProperties>(m_properties))
@@ -610,6 +615,14 @@ StyleRuleScope::~StyleRuleScope() = default;
 Ref<StyleRuleScope> StyleRuleScope::copy() const
 {
     return adoptRef(*new StyleRuleScope(*this));
+}
+
+Ref<StyleRuleScope> StyleRuleScope::shallowCopy() const
+{
+    auto copy = create(CSSSelectorList { m_originalScopeStart }, CSSSelectorList { m_originalScopeEnd }, Vector { childRules() });
+    if (RefPtr styleSheet = m_styleSheetOwner)
+        copy->setStyleSheetContents(*styleSheet);
+    return copy;
 }
 
 StyleRuleScope::StyleRuleScope(CSSSelectorList&& scopeStart, CSSSelectorList&& scopeEnd, Vector<Ref<StyleRuleBase>>&& rules)

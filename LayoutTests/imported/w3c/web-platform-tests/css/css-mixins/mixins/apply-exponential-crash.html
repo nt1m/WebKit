@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<title>CSS Mixins: mixins applying other mixins many times</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#apply-rule">
+<style>
+  @mixin --wide-0 { color: green; }
+  @mixin --wide-1 { @apply --wide-0; @apply --wide-0; }
+  @mixin --wide-2 { @apply --wide-1; @apply --wide-1; }
+  @mixin --wide-3 { @apply --wide-2; @apply --wide-2; }
+  @mixin --wide-4 { @apply --wide-3; @apply --wide-3; }
+  @mixin --wide-5 { @apply --wide-4; @apply --wide-4; }
+  @mixin --wide-6 { @apply --wide-5; @apply --wide-5; }
+  @mixin --wide-7 { @apply --wide-6; @apply --wide-6; }
+  @mixin --wide-8 { @apply --wide-7; @apply --wide-7; }
+  @mixin --wide-9 { @apply --wide-8; @apply --wide-8; }
+  @mixin --wide-10 { @apply --wide-9; @apply --wide-9; }
+  @mixin --wide-11 { @apply --wide-10; @apply --wide-10; }
+  @mixin --wide-12 { @apply --wide-11; @apply --wide-11; }
+  @mixin --wide-13 { @apply --wide-12; @apply --wide-12; }
+  @mixin --wide-14 { @apply --wide-13; @apply --wide-13; }
+  @mixin --wide-15 { @apply --wide-14; @apply --wide-14; }
+  @mixin --wide-16 { @apply --wide-15; @apply --wide-15; }
+  @mixin --wide-17 { @apply --wide-16; @apply --wide-16; }
+  @mixin --wide-18 { @apply --wide-17; @apply --wide-17; }
+  @mixin --wide-19 { @apply --wide-18; @apply --wide-18; }
+  @mixin --wide-20 { @apply --wide-19; @apply --wide-19; }
+  @mixin --wide-21 { @apply --wide-20; @apply --wide-20; }
+  @mixin --wide-22 { @apply --wide-21; @apply --wide-21; }
+  @mixin --wide-23 { @apply --wide-22; @apply --wide-22; }
+  @mixin --wide-24 { @apply --wide-23; @apply --wide-23; }
+  @mixin --wide-25 { @apply --wide-24; @apply --wide-24; }
+  @mixin --wide-26 { @apply --wide-25; @apply --wide-25; }
+  @mixin --wide-27 { @apply --wide-26; @apply --wide-26; }
+  @mixin --wide-28 { @apply --wide-27; @apply --wide-27; }
+  @mixin --wide-29 { @apply --wide-28; @apply --wide-28; }
+  @mixin --wide-30 { @apply --wide-29; @apply --wide-29; }
+  @mixin --wide-31 { @apply --wide-30; @apply --wide-30; }
+  @mixin --wide-32 { @apply --wide-31; @apply --wide-31; }
+  @mixin --wide-33 { @apply --wide-32; @apply --wide-32; }
+  @mixin --wide-34 { @apply --wide-33; @apply --wide-33; }
+  @mixin --wide-35 { @apply --wide-34; @apply --wide-34; }
+  @mixin --wide-36 { @apply --wide-35; @apply --wide-35; }
+  @mixin --wide-37 { @apply --wide-36; @apply --wide-36; }
+  @mixin --wide-38 { @apply --wide-37; @apply --wide-37; }
+  @mixin --wide-39 { @apply --wide-38; @apply --wide-38; }
+  @mixin --wide-40 { @apply --wide-39; @apply --wide-39; }
+  #wide { @apply --wide-40; }
+</style>
+<style id="generated"></style>
+<script>
+  let text = "";
+
+  // A chain of mixins applying the next one.
+  text += "@mixin --deep-0 { color: green; }";
+  for (let i = 1; i <= 10000; ++i)
+    text += `@mixin --deep-${i} { & { @apply --deep-${i - 1}; } }`;
+  text += "#deep { @apply --deep-10000; }";
+
+  // Mixins applying each other several times, with many rules each.
+  text += "@mixin --large-0 {";
+  for (let i = 0; i < 200; ++i)
+    text += `& .rule-${i} { color: green; }`;
+  text += "}";
+  for (let i = 1; i <= 17; ++i)
+    text += `@mixin --large-${i} { @apply --large-${i - 1}; @apply --large-${i - 1}; }`;
+  text += "#large { @apply --large-17; }";
+
+  // Mixins applying each other several times, with many @container rules each.
+  text += "@mixin --containers-0 {";
+  for (let i = 0; i < 200; ++i)
+    text += `@container (width > ${i}px) { color: green; }`;
+  text += "}";
+  for (let i = 1; i <= 17; ++i)
+    text += `@mixin --containers-${i} { @apply --containers-${i - 1}; @apply --containers-${i - 1}; }`;
+  text += "#containers { @apply --containers-17; }";
+
+  // Mixins applying each other several times, with many selectors.
+  text += "@mixin --selectors-0 {";
+  text += Array.from({ length: 30 }, (_, i) => `&.selector-${i}`).join(", ") + " { color: green; }";
+  text += "}";
+  for (let i = 1; i <= 17; ++i)
+    text += `@mixin --selectors-${i} { @apply --selectors-${i - 1}; @apply --selectors-${i - 1}; }`;
+  text += "#selectors { @apply --selectors-17; }";
+
+  // Mixins applying each other several times in different cascade layers and media queries.
+  text += "@mixin --conditions-0 { color: green; }";
+  for (let i = 1; i <= 17; ++i)
+    text += `@mixin --conditions-${i} { @layer a { @media (width > ${i}px) { @apply --conditions-${i - 1}; } } @layer b { @media (height > ${i}px) { @apply --conditions-${i - 1}; } } }`;
+  text += "#conditions { @apply --conditions-17; }";
+
+  // Mixins nesting rules deeply, applying each other.
+  const nesting = 125;
+  text += "@mixin --nested-0 { color: green; }";
+  for (let i = 1; i <= 128; ++i)
+    text += `@mixin --nested-${i} { ${"& > * {".repeat(nesting)} @apply --nested-${i - 1}; ${"}".repeat(nesting)} }`;
+  text += "#nested { @apply --nested-128; }";
+
+  document.getElementById("generated").textContent = text;
+</script>
+<div id="wide">This test passes if it does not crash or hang.</div>
+<div id="deep"></div>
+<div id="large"></div>
+<div id="containers"></div>
+<div id="selectors" class="selector-0"></div>
+<div id="conditions"></div>
+<div id="nested"><div><div></div></div></div>

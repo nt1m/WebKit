@@ -104,6 +104,8 @@ public:
         NoRules, // For parsing at-rules inside declaration lists (without nesting support)
     };
 
+    static constexpr unsigned maximumRuleListNestingLevel = 128;
+
     CSSParser(const CSSParserContext&, StringView string LIFETIME_BOUND, StyleSheetContents* = nullptr, CSSParserObserverWrapper* = nullptr, CSSParserEnum::NestedContext = { });
     ~CSSParser();
 

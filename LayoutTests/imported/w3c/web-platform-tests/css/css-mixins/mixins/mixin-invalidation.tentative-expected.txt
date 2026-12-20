@@ -2,7 +2,7 @@ Some text.
 Some text.
 Some text.
 
-FAIL invalidation of @mixin from same stylesheet assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
-FAIL invalidation of @mixin from different stylesheet assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
-FAIL invalidation on adding @apply rule assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS invalidation of @mixin from same stylesheet
+PASS invalidation of @mixin from different stylesheet
+PASS invalidation on adding @apply rule
 

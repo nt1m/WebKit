@@ -127,6 +127,8 @@ class StyleRule : public StyleRuleBase {
 public:
     static Ref<StyleRule> create(Ref<StyleProperties>&&, bool hasDocumentSecurityOrigin, CSSSelectorList&&);
     Ref<StyleRule> copy() const;
+    // Shares the declarations of this rule.
+    Ref<StyleRule> copyWithSelectorList(CSSSelectorList&&) const;
     ~StyleRule();
 
     const CSSSelectorList& selectorList() const LIFETIME_BOUND { return m_selectorList; }
@@ -424,6 +426,8 @@ public:
     NODELETE static Ref<StyleRuleScope> create(CSSSelectorList&&, CSSSelectorList&&, Vector<Ref<StyleRuleBase>>&&);
     ~StyleRuleScope();
     NODELETE Ref<StyleRuleScope> copy() const;
+    // Shares the child rules, but not the resolved scopes.
+    Ref<StyleRuleScope> shallowCopy() const;
 
     const CSSSelectorList& scopeStart() const LIFETIME_BOUND { return m_scopeStart; }
     const CSSSelectorList& scopeEnd() const LIFETIME_BOUND { return m_scopeEnd; }

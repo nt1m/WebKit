@@ -38,6 +38,7 @@ namespace WebCore {
 class CSSSelector;
 class StyleSheetContents;
 class StyleRuleFunction;
+class StyleRuleMixin;
 class StyleRulePositionTry;
 class StyleRuleViewTransition;
 #if ENABLE(SPATIAL_PORTAL)
@@ -154,6 +155,7 @@ public:
     Vector<Ref<const StyleRuleScope>> scopeRulesFor(const RuleData&) const;
 
     const RefPtr<const StyleRulePositionTry> positionTryRuleForName(const AtomString&) const;
+    RefPtr<const StyleRuleMixin> mixinForName(const AtomString&) const;
 
 #if ENABLE(SPATIAL_PORTAL)
     NODELETE RefPtr<const StyleRuleEnvironmentMap> environmentMapRuleForName(const AtomString&) const;
@@ -272,6 +274,9 @@ private:
 
     // @position-try
     HashMap<AtomString, Ref<const StyleRulePositionTry>> m_positionTryRules;
+
+    // @mixin
+    HashMap<AtomString, Ref<const StyleRuleMixin>> m_mixins;
 
 #if ENABLE(SPATIAL_PORTAL)
     HashMap<AtomString, Ref<const StyleRuleEnvironmentMap>> m_environmentMapRules;

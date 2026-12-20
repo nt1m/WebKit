@@ -28,8 +28,12 @@
 
 namespace WebCore {
 
+class CSSStyleSheet;
+class StyleRuleApply;
+class StyleRuleContents;
 class StyleRuleFunction;
 class StyleRuleFunctionDeclarations;
+class StyleRuleMixin;
 
 namespace Style {
 
@@ -41,6 +45,9 @@ public:
 
     void addRulesFromSheet(const StyleSheetContents&, const Box<const MQ::MediaQueryList>& sheetQuery = { });
     void addStyleRule(const StyleRule&);
+
+    // An @apply can come before the @mixin it uses, so the mixins of all sheets are registered first.
+    void registerMixins(std::span<const Ref<CSSStyleSheet>>);
 
 private:
     RuleSetBuilder(const MQ::MediaQueryEvaluator&);
@@ -60,7 +67,16 @@ private:
 
     void addMutatingRulesToResolver();
     void updateDynamicMediaQueries();
-    void resolveSelectorListWithNesting(StyleRuleWithNesting&);
+    CSSSelectorList resolvedSelectorListWithNesting(const StyleRuleWithNesting&) const;
+    CSSSelectorList selectorListForNestedDeclarations() const;
+    void addNestedRules(const CSSSelectorList& parentSelectorList, const Vector<Ref<StyleRuleBase>>&);
+
+    void collectMixins(const StyleRuleBase&);
+    void applyMixin(const StyleRuleApply&);
+    void addMixinContents(const StyleRuleContents&);
+    void addAppliedMixinRule(const StyleRule&);
+    bool canAddForMixinApplication(unsigned cost = 1);
+    bool canAddCopyForMixinApplication(const CSSSelectorList&);
 
     struct MediaQueryCollector {
         ~MediaQueryCollector();
@@ -109,6 +125,23 @@ private:
 
     Vector<RuleSet::ResolverMutatingRule> m_collectedResolverMutatingRules;
     bool requiresStaticMediaQueryEvaluation { false };
+
+    // The mixins being applied, innermost last.
+    struct MixinApplication {
+        Ref<const StyleRuleMixin> mixin;
+        Ref<const StyleRuleApply> applyRule;
+    };
+    Vector<MixinApplication> m_mixinApplicationStack;
+    unsigned m_mixinApplicationCount { 0 };
+    unsigned m_mixinApplicationCost { 0 };
+
+    // Set when this builder only collects the mixins and the cascade layers for registerMixins().
+    bool m_isCollectingMixins { false };
+    struct CollectedMixin {
+        Ref<const StyleRuleMixin> mixin;
+        RuleSet::CascadeLayerIdentifier layerIdentifier { 0 };
+    };
+    Vector<CollectedMixin> m_collectedMixins;
 
     RuleFeatureSet::CollectionContext m_featureCollectionContext;
 };

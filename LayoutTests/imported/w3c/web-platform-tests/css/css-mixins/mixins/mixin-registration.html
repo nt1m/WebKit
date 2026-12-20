@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<title>CSS Mixins: which mixin a name refers to</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-prelude">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13041">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="target"></div>
+<script>
+  const target = document.getElementById('target');
+
+  test(t => {
+    const sheet = new CSSStyleSheet();
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    sheet.replaceSync('#target { & { color: red; } }');
+    document.adoptedStyleSheets = [sheet];
+    assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+
+    document.adoptedStyleSheets = [];
+    sheet.replaceSync('@mixin --m { color: green; } #target { @apply --m; }');
+    document.adoptedStyleSheets = [sheet];
+    assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+  }, 'A mixin added by replaceSync() on a sheet that is not in use is applied');
+
+  test(t => {
+    const sheet = new CSSStyleSheet();
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    // The nested @layer rule makes B weaker than A.
+    sheet.replaceSync(`
+      .unused { @layer B { color: red; } }
+      @layer A { @mixin --m { color: green; } }
+      @layer B { @mixin --m { color: red; } }
+      #target { @apply --m; }
+    `);
+    document.adoptedStyleSheets = [sheet];
+    assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+  }, 'The cascade layers nested in style rules order the mixins with the same name');
+
+  test(t => {
+    const sheet = new CSSStyleSheet();
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    sheet.replaceSync(`
+      @mixin --m { color: red; }
+      #target { @apply --m; }
+    `);
+    document.adoptedStyleSheets = [sheet];
+    assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+
+    const otherSheet = new CSSStyleSheet();
+    otherSheet.replaceSync('@mixin --m { color: green; }');
+    document.adoptedStyleSheets = [sheet, otherSheet];
+    assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+  }, 'A mixin in an added stylesheet is applied by the existing stylesheets');
+
+  test(t => {
+    const style = document.createElement('style');
+    style.textContent = '#target { color: red; @apply --added; }';
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+
+    const otherStyle = document.createElement('style');
+    otherStyle.textContent = '@mixin --added { color: green; }';
+    document.head.append(otherStyle);
+    t.add_cleanup(() => otherStyle.remove());
+    assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+
+    otherStyle.remove();
+    assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+  }, 'A mixin in an added style element is applied by the existing style elements');
+</script>

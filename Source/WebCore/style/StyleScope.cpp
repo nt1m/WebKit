@@ -539,6 +539,10 @@ Scope::StyleSheetChange Scope::analyzeStyleSheetChange(const Vector<Ref<CSSStyle
         ++newIndex;
     }
 
+    // The mixins of an added sheet can be applied in the existing sheets.
+    if (std::ranges::any_of(addedSheets, [](auto& sheet) { return sheet->definesMixins(); }))
+        return { ResolverUpdateType::Reset, WTF::move(addedSheets) };
+
     // If all new sheets were added at the end of the list we can just add them to existing Resolver.
     // If there were insertions we need to re-add all the stylesheets so rules are ordered correctly.
     return { hasInsertions ? ResolverUpdateType::Reset : ResolverUpdateType::Additive, WTF::move(addedSheets) };

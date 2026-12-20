@@ -145,7 +145,9 @@ public:
     void setMutable() { m_isMutable = true; }
 
     bool hasNestingRules() const;
-    void clearHasNestingRulesCache() { m_hasNestingRulesCache = { }; }
+    // Whether the sheet or its imports have @mixin rules, which can be applied in other sheets.
+    bool definesMixins() const;
+    void clearRuleTraversalCaches();
 
     bool isInMemoryCache() const { return m_inMemoryCacheCount; }
     NODELETE void addedToMemoryCache();
@@ -182,6 +184,7 @@ private:
     bool m_usesStyleBasedEditability { false };
     bool m_isMutable { false };
     mutable std::optional<bool> m_hasNestingRulesCache;
+    mutable std::optional<bool> m_definesMixinsCache;
     unsigned m_inMemoryCacheCount { 0 };
 
     CSSParserContext m_parserContext;

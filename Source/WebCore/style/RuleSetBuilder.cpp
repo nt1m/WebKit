@@ -34,8 +34,10 @@
 #include "CSSEnvironmentMapRule.h"
 #include "CSSFontSelector.h"
 #include "CSSKeyframesRule.h"
+#include "CSSParser.h"
 #include "CSSPositionTryRule.h"
 #include "CSSSelectorParser.h"
+#include "CSSStyleSheet.h"
 #include "CSSViewTransitionRule.h"
 #include "CustomFunctionRegistry.h"
 #include "Document.h"
@@ -47,6 +49,7 @@
 #include "StyleResolver.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleRuleTypeSwitch.h"
 #include "StyleSheetContents.h"
 #include <ranges>
@@ -117,10 +120,23 @@ void RuleSetBuilder::addChildRules(const Vector<Ref<StyleRuleBase>>& rules)
 
 void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
 {
+    if (m_isCollectingMixins) {
+        collectMixins(rule);
+        return;
+    }
+
+    if (!m_mixinApplicationStack.isEmpty() && !canAddForMixinApplication())
+        return;
+
     switch (rule->type()) {
     case StyleRuleType::StyleWithNesting:
-        if (m_ruleSet)
-            addStyleRule(uncheckedDowncast<StyleRuleWithNesting>(rule));
+        if (!m_ruleSet)
+            return;
+        if (!m_mixinApplicationStack.isEmpty()) {
+            addAppliedMixinRule(uncheckedDowncast<StyleRuleWithNesting>(rule));
+            return;
+        }
+        addStyleRule(uncheckedDowncast<StyleRuleWithNesting>(rule));
         return;
 
     case StyleRuleType::Style:
@@ -129,12 +145,23 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
         return;
 
     case StyleRuleType::NestedDeclarations:
-        if (m_ruleSet)
-            addStyleRule(uncheckedDowncast<StyleRuleNestedDeclarations>(rule));
+        if (!m_ruleSet)
+            return;
+        if (!m_mixinApplicationStack.isEmpty()) {
+            addAppliedMixinRule(uncheckedDowncast<StyleRuleNestedDeclarations>(rule));
+            return;
+        }
+        addStyleRule(uncheckedDowncast<StyleRuleNestedDeclarations>(rule));
         return;
 
     case StyleRuleType::Scope: {
         auto scopeRule = uncheckedDowncast<StyleRuleScope>(WTF::move(rule));
+        if (!m_mixinApplicationStack.isEmpty()) {
+            if (m_selectorListStack.size() >= CSSParser::maximumRuleListNestingLevel)
+                return;
+            // Each application of a mixin resolves the scopes against the rule applying it.
+            scopeRule = scopeRule->shallowCopy();
+        }
         auto previousScopeIdentifier = m_currentScopeIdentifier;
         if (m_ruleSet) {
             m_ruleSet->m_scopeRules.append({ scopeRule.copyRef(), previousScopeIdentifier });
@@ -262,15 +289,27 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
         return;
     }
 
+    case StyleRuleType::Mixin:
+        // Like resolver mutating rules, a @mixin in a dynamic media query requires a reset when the query changes.
+        disallowDynamicMediaQueryEvaluationIfNeeded();
+        return;
+
+    case StyleRuleType::ApplyStatement:
+    case StyleRuleType::ApplyBlock:
+        if (m_ruleSet)
+            applyMixin(uncheckedDowncast<StyleRuleApply>(rule));
+        return;
+
+    case StyleRuleType::ContentsStatement:
+    case StyleRuleType::ContentsBlock:
+        if (m_ruleSet)
+            addMixinContents(uncheckedDowncast<StyleRuleContents>(rule));
+        return;
+
     case StyleRuleType::Import:
     case StyleRuleType::Margin:
     case StyleRuleType::Namespace:
     case StyleRuleType::FontFeatureValuesBlock:
-    case StyleRuleType::Mixin:
-    case StyleRuleType::ApplyStatement:
-    case StyleRuleType::ApplyBlock:
-    case StyleRuleType::ContentsStatement:
-    case StyleRuleType::ContentsBlock:
         return;
 
     case StyleRuleType::Charset:
@@ -307,7 +346,7 @@ void RuleSetBuilder::addRulesFromSheetContents(const StyleSheetContents& sheet)
     addChildRules(sheet.childRules());
 }
 
-void RuleSetBuilder::resolveSelectorListWithNesting(StyleRuleWithNesting& rule)
+CSSSelectorList RuleSetBuilder::resolvedSelectorListWithNesting(const StyleRuleWithNesting& rule) const
 {
     const CSSSelectorList* parentResolvedSelectorList = nullptr;
     bool parentIsScopeRule = false;
@@ -316,8 +355,7 @@ void RuleSetBuilder::resolveSelectorListWithNesting(StyleRuleWithNesting& rule)
         parentIsScopeRule = m_ancestorStack.last() == CSSParserEnum::NestedContextType::Scope;
     }
 
-    auto resolvedSelectorList = CSSSelectorParser::resolveNestingParent(rule.originalSelectorList(), parentResolvedSelectorList, parentIsScopeRule);
-    rule.wrapperAdoptSelectorList(WTF::move(resolvedSelectorList));
+    return CSSSelectorParser::resolveNestingParent(rule.originalSelectorList(), parentResolvedSelectorList, parentIsScopeRule);
 }
 
 void RuleSetBuilder::addStyleRuleWithSelectorList(const CSSSelectorList& selectorList, const StyleRule& rule)
@@ -337,15 +375,18 @@ void RuleSetBuilder::addStyleRule(StyleRuleWithNesting& rule)
 {
     ASSERT(!rule.originalSelectorList().isEmpty());
     if (rule.selectorList().isEmpty())
-        resolveSelectorListWithNesting(rule);
+        rule.wrapperAdoptSelectorList(resolvedSelectorListWithNesting(rule));
 
     const auto& selectorList = rule.selectorList();
     addStyleRuleWithSelectorList(selectorList, rule);
+    addNestedRules(selectorList, rule.nestedRules());
+}
 
-    // Process nested rules
-    m_selectorListStack.append(&selectorList);
+void RuleSetBuilder::addNestedRules(const CSSSelectorList& parentSelectorList, const Vector<Ref<StyleRuleBase>>& nestedRules)
+{
+    m_selectorListStack.append(&parentSelectorList);
     m_ancestorStack.append(CSSParserEnum::NestedContextType::Style);
-    for (auto& nestedRule : rule.nestedRules())
+    for (auto& nestedRule : nestedRules)
         addChildRule(nestedRule);
     m_ancestorStack.removeLast();
     m_selectorListStack.removeLast();
@@ -358,6 +399,13 @@ void RuleSetBuilder::addStyleRule(const StyleRule& rule)
 
 void RuleSetBuilder::addStyleRule(StyleRuleNestedDeclarations& rule)
 {
+    if (rule.selectorList().isEmpty())
+        rule.wrapperAdoptSelectorList(selectorListForNestedDeclarations());
+    addStyleRuleWithSelectorList(rule.selectorList(), rule);
+}
+
+CSSSelectorList RuleSetBuilder::selectorListForNestedDeclarations() const
+{
     auto whereScopeSelector = [] {
         auto scopeSelector = makeUnique<MutableCSSSelector>();
         scopeSelector->setMatch(CSSSelector::Match::PseudoClass);
@@ -369,30 +417,194 @@ void RuleSetBuilder::addStyleRule(StyleRuleNestedDeclarations& rule)
         return whereSelector;
     };
 
-    auto selectorList = [&] {
-        ASSERT(m_ancestorStack.size());
-        auto parentIsStyleRule = [&] {
-            return m_ancestorStack.last() == CSSParserEnum::NestedContextType::Style;
-        };
-        auto parentIsScopeRule = [&] {
-            return m_ancestorStack.last() == CSSParserEnum::NestedContextType::Scope;
-        };
-
-        if (parentIsStyleRule()) {
-            ASSERT(m_selectorListStack.size());
-            return *m_selectorListStack.last();
-        }
-
-        if (parentIsScopeRule())
-            return CSSSelectorList { MutableCSSSelectorList::from(whereScopeSelector()) };
-
-        ASSERT_NOT_REACHED();
-        return CSSSelectorList { };
+    ASSERT(m_ancestorStack.size());
+    auto parentIsStyleRule = [&] {
+        return m_ancestorStack.last() == CSSParserEnum::NestedContextType::Style;
+    };
+    auto parentIsScopeRule = [&] {
+        return m_ancestorStack.last() == CSSParserEnum::NestedContextType::Scope;
     };
 
-    if (rule.selectorList().isEmpty())
-        rule.wrapperAdoptSelectorList(selectorList());
-    addStyleRuleWithSelectorList(rule.selectorList(), rule);
+    if (parentIsStyleRule()) {
+        ASSERT(m_selectorListStack.size());
+        return *m_selectorListStack.last();
+    }
+
+    if (parentIsScopeRule())
+        return CSSSelectorList { MutableCSSSelectorList::from(whereScopeSelector()) };
+
+    ASSERT_NOT_REACHED();
+    return CSSSelectorList { };
+}
+
+void RuleSetBuilder::registerMixins(std::span<const Ref<CSSStyleSheet>> styleSheets)
+{
+    if (!std::ranges::any_of(styleSheets, [](auto& sheet) { return sheet->contents().definesMixins(); }))
+        return;
+
+    // The cascade layer order, which decides between mixins with the same name, is only known once all the sheets have been seen.
+    auto layerRuleSet = RuleSet::create();
+    Vector<CollectedMixin> collectedMixins;
+    {
+        // The collector computes the cascade layer priorities when it is destroyed.
+        RuleSetBuilder collector(layerRuleSet, m_mediaQueryCollector.evaluator, nullptr, ShrinkToFit::Disable);
+        collector.m_isCollectingMixins = true;
+        for (auto& sheet : styleSheets)
+            collector.addRulesFromSheet(protect(sheet->contents()), sheet->sharedMediaQueries());
+        collectedMixins = WTF::move(collector.m_collectedMixins);
+    }
+
+    // "If more than one @mixin exists for a given name, then the rule in the stronger cascade layer wins,
+    // and rules defined later win within the same layer."
+    // https://drafts.csswg.org/css-mixins/#mixin-prelude
+    std::ranges::stable_sort(collectedMixins, { }, [&](auto& collectedMixin) {
+        return layerRuleSet->cascadeLayerPriorityForIdentifier(collectedMixin.layerIdentifier);
+    });
+    for (auto& collectedMixin : collectedMixins)
+        m_ruleSet->m_mixins.set(collectedMixin.mixin->name(), collectedMixin.mixin);
+}
+
+// Phase I of https://github.com/w3c/csswg-drafts/issues/13041#issuecomment-3616092126: finding the mixins, and the cascade
+// layers that decide between mixins with the same name.
+void RuleSetBuilder::collectMixins(const StyleRuleBase& rule)
+{
+    switch (rule.type()) {
+    case StyleRuleType::Mixin:
+        m_collectedMixins.append({ uncheckedDowncast<StyleRuleMixin>(rule), m_currentCascadeLayerIdentifier });
+        return;
+
+    case StyleRuleType::LayerBlock:
+    case StyleRuleType::LayerStatement: {
+        auto& layerRule = uncheckedDowncast<StyleRuleLayer>(rule);
+        if (layerRule.isStatement()) {
+            registerLayers(layerRule.nameList());
+            return;
+        }
+        pushCascadeLayer(layerRule.name());
+        addChildRules(layerRule.childRules());
+        popCascadeLayer(layerRule.name());
+        return;
+    }
+
+    case StyleRuleType::Media: {
+        auto& mediaRule = uncheckedDowncast<StyleRuleMedia>(rule);
+        if (m_mediaQueryCollector.pushAndEvaluate(mediaRule.sharedMediaQueries()))
+            addChildRules(mediaRule.childRules());
+        m_mediaQueryCollector.pop(mediaRule.sharedMediaQueries());
+        return;
+    }
+
+    case StyleRuleType::Supports: {
+        auto& supportsRule = uncheckedDowncast<StyleRuleSupports>(rule);
+        if (supportsRule.conditionIsSupported())
+            addChildRules(supportsRule.childRules());
+        return;
+    }
+
+    // The cascade layers in these rules are registered in the same order as when the rules are added.
+    case StyleRuleType::StyleWithNesting:
+        addChildRules(uncheckedDowncast<StyleRuleWithNesting>(rule).nestedRules());
+        return;
+
+    // "Treat contextual conditionals as always true for global rules, i.e. the condition doesn't affect the rule."
+    // https://github.com/w3c/csswg-drafts/issues/12627
+    case StyleRuleType::Container:
+    case StyleRuleType::Scope:
+    case StyleRuleType::StartingStyle:
+        addChildRules(uncheckedDowncast<StyleRuleGroup>(rule).childRules());
+        return;
+
+    default:
+        return;
+    }
+}
+
+// https://drafts.csswg.org/css-mixins/#apply-rule
+void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
+{
+    // Limits for recursion and for the exponential number of applications of mixins applying other mixins several times.
+    static constexpr unsigned maximumMixinApplicationDepth = 128;
+    static constexpr unsigned maximumMixinApplicationCount = 100000;
+
+    // "If no such mixin exists, the @apply does nothing."
+    // FIXME: Look up the mixins of the outer tree scopes too.
+    RefPtr mixin = m_ruleSet->mixinForName(applyRule.name());
+    if (!mixin)
+        return;
+
+    // "If more arguments are passed than the length of the mixin's argument list, the @apply application does nothing."
+    // FIXME: Pass the arguments to the mixin parameters.
+    if (applyRule.arguments().size() > mixin->parameters().size())
+        return;
+
+    // A mixin that applies itself, directly or not, ignores that @apply.
+    // https://github.com/w3c/csswg-drafts/issues/12595
+    bool isCycle = m_mixinApplicationStack.containsIf([&](auto& application) {
+        return application.mixin.ptr() == mixin.get();
+    });
+    if (isCycle || m_mixinApplicationStack.size() >= maximumMixinApplicationDepth || m_mixinApplicationCount >= maximumMixinApplicationCount)
+        return;
+    ++m_mixinApplicationCount;
+
+    // "The @apply rule applies the mixin [...], causing it to substitute into the rule in place of the @apply rule itself."
+    m_mixinApplicationStack.append({ mixin.releaseNonNull(), applyRule });
+    addChildRules(m_mixinApplicationStack.last().mixin->childRules());
+    m_mixinApplicationStack.removeLast();
+}
+
+// https://drafts.csswg.org/css-mixins/#contents-rule
+void RuleSetBuilder::addMixinContents(const StyleRuleContents& contentsRule)
+{
+    // @contents is only valid in a mixin body, which is only added when the mixin is applied.
+    ASSERT(!m_mixinApplicationStack.isEmpty());
+
+    // "If the @apply rule invoking the mixin passed a contents block, the @contents is replaced with the contents block [...]
+    // Otherwise, the @contents rule is replaced with its fallback block."
+    Ref applyRule = m_mixinApplicationStack.last().applyRule;
+    addChildRules(applyRule->hasContentsBlock() ? applyRule->childRules() : contentsRule.childRules());
+}
+
+// Each application of a mixin resolves the selectors of the mixin body against the rule applying the mixin, so it adds rules
+// with their own selectors, which share the declarations of the mixin body.
+// FIXME: Web Inspector doesn't show these rules, which have no CSSOM wrappers.
+void RuleSetBuilder::addAppliedMixinRule(const StyleRule& rule)
+{
+    if (rule.isNestedDeclarationsRule()) {
+        auto selectorList = selectorListForNestedDeclarations();
+        if (!canAddCopyForMixinApplication(selectorList))
+            return;
+        Ref appliedRule = rule.copyWithSelectorList(WTF::move(selectorList));
+        addStyleRuleWithSelectorList(appliedRule->selectorList(), appliedRule);
+        return;
+    }
+
+    // Mixins applying other mixins can nest rules deeper than the parser allows.
+    if (m_selectorListStack.size() >= CSSParser::maximumRuleListNestingLevel)
+        return;
+
+    auto& styleRule = uncheckedDowncast<StyleRuleWithNesting>(rule);
+    auto selectorList = resolvedSelectorListWithNesting(styleRule);
+    if (!canAddCopyForMixinApplication(selectorList))
+        return;
+    Ref appliedRule = styleRule.copyWithSelectorList(WTF::move(selectorList));
+    addStyleRuleWithSelectorList(appliedRule->selectorList(), appliedRule);
+    addNestedRules(appliedRule->selectorList(), styleRule.nestedRules());
+}
+
+// What mixin applications add is limited, since a few mixins applying each other several times can add an exponential number of
+// rules. Each rule of a mixin body or a contents block costs one, and so does each rule data of its copy after the first.
+bool RuleSetBuilder::canAddForMixinApplication(unsigned cost)
+{
+    static constexpr unsigned maximumCost = 100000;
+    if (cost > maximumCost - m_mixinApplicationCost)
+        return false;
+    m_mixinApplicationCost += cost;
+    return true;
+}
+
+bool RuleSetBuilder::canAddCopyForMixinApplication(const CSSSelectorList& selectorList)
+{
+    return canAddForMixinApplication(selectorList.size() - 1);
 }
 
 void RuleSetBuilder::disallowDynamicMediaQueryEvaluationIfNeeded()
