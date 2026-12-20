@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<title>CSS @private: private properties are not exposed by the computed style</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#private">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #target {
+    @private { --x: green; }
+    color: var(--x);
+  }
+  @mixin --m(--param) {
+    @private { --y: green; }
+    background-color: var(--param);
+    border-color: var(--y);
+  }
+  #mixin {
+    border: 1px solid;
+    @apply --m(green);
+  }
+</style>
+<div id="target"></div>
+<div id="mixin"></div>
+<script>
+  for (const id of ['target', 'mixin']) {
+    test(() => {
+      const element = document.getElementById(id);
+      const style = getComputedStyle(element);
+      assert_false(Array.from(style).some(name => name.startsWith('--')), 'getComputedStyle()');
+      assert_false(Array.from(element.computedStyleMap().keys()).some(name => name.startsWith('--')), 'computedStyleMap()');
+      for (const name of ['--x', '--y', '--param']) {
+        assert_equals(style.getPropertyValue(name), '', `getPropertyValue('${name}')`);
+        assert_equals(element.computedStyleMap().get(name), undefined, `computedStyleMap().get('${name}')`);
+      }
+    }, `The computed style doesn't expose the private properties (${id})`);
+  }
+
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById('target')).color, 'rgb(0, 128, 0)');
+    const style = getComputedStyle(document.getElementById('mixin'));
+    assert_equals(style.backgroundColor, 'rgb(0, 128, 0)');
+    assert_equals(style.borderTopColor, 'rgb(0, 128, 0)');
+  }, 'The private properties apply');
+</script>

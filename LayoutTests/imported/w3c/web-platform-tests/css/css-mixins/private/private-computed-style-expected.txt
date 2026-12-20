@@ -1,0 +1,5 @@
+
+PASS The computed style doesn't expose the private properties (target)
+PASS The computed style doesn't expose the private properties (mixin)
+PASS The private properties apply
+

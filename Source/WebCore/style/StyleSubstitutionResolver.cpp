@@ -282,7 +282,8 @@ bool SubstitutionResolver::substituteFirstValid(CSSParserTokenRange range, Vecto
         if (!candidateRange)
             break;
 
-        auto substituted = substituteTokenRange(*candidateRange, context);
+        // A candidate can be wrapped in {} to contain commas.
+        auto substituted = substituteTokenRange(CSSPropertyParserHelpers::unwrapArgumentBraces(*candidateRange), context);
         if (!substituted || substituted->isEmpty())
             continue;
 

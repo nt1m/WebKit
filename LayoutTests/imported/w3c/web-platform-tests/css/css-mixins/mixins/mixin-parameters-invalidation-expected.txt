@@ -1,0 +1,5 @@
+
+PASS Adding a class applies a mixin with parameters
+PASS Adding an attribute applies a mixin with parameters
+PASS Adding a class applies the parameters of a mixin with only nested rules
+

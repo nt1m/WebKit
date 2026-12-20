@@ -31,17 +31,23 @@
 
 #include "CSSCounterStyleRegistry.h"
 #include "CSSCounterStyleRule.h"
+#include "CSSCustomPropertyValue.h"
 #include "CSSEnvironmentMapRule.h"
 #include "CSSFontSelector.h"
 #include "CSSKeyframesRule.h"
 #include "CSSParser.h"
 #include "CSSPositionTryRule.h"
+#include "CSSPropertyParser.h"
+#include "CSSPropertyParserConsumer+Ident.h"
 #include "CSSSelectorParser.h"
 #include "CSSStyleSheet.h"
+#include "CSSSubstitutionParser.h"
+#include "CSSSubstitutionValue.h"
 #include "CSSViewTransitionRule.h"
 #include "CustomFunctionRegistry.h"
 #include "Document.h"
 #include "DocumentInlines.h"
+#include "ImmutableStyleProperties.h"
 #include "MediaQueryEvaluator.h"
 #include "MutableCSSSelector.h"
 #include "StyleCustomPropertyRegistry.h"
@@ -455,12 +461,12 @@ void RuleSetBuilder::addPrivateRule(StyleRulePrivate& rule)
     addChildRules(rule.nestedRules());
 }
 
-RuleSetBuilder::PrivateScopeForRules::PrivateScopeForRules(RuleSetBuilder& builder, const Vector<Ref<StyleRuleBase>>& rules, IsMixinBody isMixinBody)
+RuleSetBuilder::PrivateScopeForRules::PrivateScopeForRules(RuleSetBuilder& builder, const Vector<Ref<StyleRuleBase>>& rules, const StyleRuleMixin* appliedMixin)
     : m_builder(builder)
     , m_previousPrivateScope(builder.m_currentPrivateScope)
     , m_privateScopeCount(builder.m_privateScopes.size())
 {
-    builder.enterPrivateScope(rules, isMixinBody);
+    builder.enterPrivateScope(rules, appliedMixin);
 }
 
 RuleSetBuilder::PrivateScopeForRules::~PrivateScopeForRules()
@@ -469,9 +475,9 @@ RuleSetBuilder::PrivateScopeForRules::~PrivateScopeForRules()
     m_builder.m_currentPrivateScope = m_previousPrivateScope;
 }
 
-// Enters the private scope of the rules of a style rule or of a mixin body, if they have private property names. The rules see
-// the private properties of the scopes containing them too.
-void RuleSetBuilder::enterPrivateScope(const Vector<Ref<StyleRuleBase>>& rules, IsMixinBody isMixinBody)
+// Enters the private scope of the rules of a style rule or of the body of an applied mixin, if they have private property names.
+// The rules see the private properties of the scopes containing them too.
+void RuleSetBuilder::enterPrivateScope(const Vector<Ref<StyleRuleBase>>& rules, const StyleRuleMixin* appliedMixin)
 {
     // Only the cascade uses the hidden names. The RuleSets without a resolver are for invalidation, or for the user agent sheets,
     // which have no private properties.
@@ -480,6 +486,12 @@ void RuleSetBuilder::enterPrivateScope(const Vector<Ref<StyleRuleBase>>& rules, 
         return;
 
     auto privateNames = privatePropertyNames(rules);
+    // "A mixin's parameters define private properties in the mixin body."
+    // https://drafts.csswg.org/css-mixins/#mixin-args
+    if (appliedMixin) {
+        for (auto& parameter : appliedMixin->parameters())
+            privateNames.names.add(parameter.name);
+    }
     if (privateNames.names.isEmpty())
         return;
 
@@ -495,7 +507,7 @@ void RuleSetBuilder::enterPrivateScope(const Vector<Ref<StyleRuleBase>>& rules, 
     // Each application of a mixin has its own private properties.
     for (auto& application : m_mixinApplicationStack)
         appendToKey(application.applyRule->privateScopeIdentifier());
-    if (isMixinBody == IsMixinBody::No)
+    if (!appliedMixin)
         appendToKey(*privateNames.firstPrivateRuleIdentifier);
     auto privateScopeKey = key.toString();
 
@@ -661,7 +673,6 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
         return;
 
     // "If more arguments are passed than the length of the mixin's argument list, the @apply application does nothing."
-    // FIXME: Pass the arguments to the mixin parameters.
     if (applyRule.arguments().size() > mixin->parameters().size())
         return;
 
@@ -675,14 +686,143 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
     ++m_mixinApplicationCount;
 
     // "The @apply rule applies the mixin [...], causing it to substitute into the rule in place of the @apply rule itself."
-    m_mixinApplicationStack.append({ mixin.releaseNonNull(), applyRule, m_currentPrivateScope });
-    auto& mixinBody = m_mixinApplicationStack.last().mixin->childRules();
+    auto privateScopeOfApplyRule = m_currentPrivateScope;
+    m_mixinApplicationStack.append({ *mixin, applyRule, privateScopeOfApplyRule });
     {
         // The mixin body has its own private properties, and sees the ones of the rule applying it.
-        PrivateScopeForRules privateScope { *this, mixinBody, IsMixinBody::Yes };
-        addChildRules(mixinBody);
+        PrivateScopeForRules privateScope { *this, mixin->childRules(), mixin.get() };
+        addMixinParameters(*mixin, applyRule, privateScopeOfApplyRule);
+        addChildRules(mixin->childRules());
     }
     m_mixinApplicationStack.removeLast();
+}
+
+// "For every mixin parameter, a custom property is added to the top level of the mixin result, with a hygienic name and a
+// value of the corresponding @apply() argument."
+// https://drafts.csswg.org/css-mixins/#evaluating-mixins
+void RuleSetBuilder::addMixinParameters(const StyleRuleMixin& mixin, const StyleRuleApply& applyRule, std::optional<size_t> privateScopeOfApplyRule)
+{
+    auto& parameters = mixin.parameters();
+    if (parameters.isEmpty() || !m_resolver)
+        return;
+
+    auto selectorList = selectorListForNestedDeclarations();
+    if (!canAddForMixinApplication(selectorList.size()))
+        return;
+
+    // The arguments are in the private scope of the rule applying the mixin. So are the default values, which also see the
+    // parameters, but not the private properties of the mixin body.
+    auto* argumentHiddenNames = privateScopeOfApplyRule ? &m_privateScopes[*privateScopeOfApplyRule] : nullptr;
+    std::optional<HiddenPrivatePropertyNames> defaultValueHiddenNames;
+
+    auto renameArgument = [&](const CSSVariableData& value) -> Ref<const CSSVariableData> {
+        if (argumentHiddenNames) {
+            if (RefPtr renamedValue = renamePrivatePropertyReferences(value, *argumentHiddenNames))
+                return renamedValue.releaseNonNull();
+        }
+        return value;
+    };
+    auto renameDefaultValue = [&](const CSSVariableData& value) -> Ref<const CSSVariableData> {
+        if (!defaultValueHiddenNames) {
+            defaultValueHiddenNames = argumentHiddenNames ? *argumentHiddenNames : HiddenPrivatePropertyNames { };
+            for (auto& parameter : parameters)
+                defaultValueHiddenNames->set(parameter.name, hiddenPrivatePropertyName(parameter.name));
+        }
+        if (RefPtr renamedValue = renamePrivatePropertyReferences(value, *defaultValueHiddenNames))
+            return renamedValue.releaseNonNull();
+        return value;
+    };
+    auto cssWideKeyword = [](const CSSVariableData& value) -> std::optional<CSSWideKeyword> {
+        auto range = value.tokenRange();
+        range.consumeWhitespace();
+        auto keyword = CSSPropertyParserHelpers::consumeCSSWideKeyword(range);
+        if (!range.atEnd())
+            return std::nullopt;
+        return keyword;
+    };
+    // An inherit argument or default value is the value of the property with that name where the mixin is applied.
+    auto renameValue = [&](const AtomString& name, const CSSVariableData& value, const auto& rename) -> Ref<const CSSVariableData> {
+        if (cssWideKeyword(value) != CSSWideKeyword::Inherit)
+            return rename(value);
+        auto inheritedName = argumentHiddenNames ? argumentHiddenNames->get(name) : nullAtom();
+        if (inheritedName.isNull())
+            inheritedName = name;
+        Vector<CSSParserToken> tokens { CSSParserToken(FunctionToken, "var"_s, CSSParserToken::BlockStart), CSSParserToken(IdentToken, inheritedName), CSSParserToken(RightParenthesisToken, CSSParserToken::BlockEnd) };
+        return CSSVariableData::create(CSSParserTokenRange { tokens }, value.context());
+    };
+    auto parseDeclaration = [](const AtomString& name, const CSSVariableData* value) -> Ref<CSSCustomPropertyValue> {
+        if (value) {
+            if (RefPtr declaration = CSSSubstitutionParser::parseDeclarationValue(name, value->tokenRange(), value->context()))
+                return declaration.releaseNonNull();
+        }
+        return CSSCustomPropertyValue::createWithCSSWideKeyword(name, CSSWideKeyword::Initial);
+    };
+
+    Vector<CSSProperty> declarations;
+    Vector<CSSProperty> declarationsWithHiddenNames;
+    for (size_t index = 0; index < parameters.size(); ++index) {
+        auto& parameter = parameters[index];
+        auto hiddenName = hiddenPrivatePropertyName(parameter.name);
+        ASSERT(!hiddenName.isNull());
+
+        RefPtr<const CSSVariableData> writtenArgument;
+        if (index < applyRule.arguments().size())
+            writtenArgument = applyRule.arguments()[index].ptr();
+
+        // The rule keeps the parameters as written, with their own names, like the other rules keep their declarations.
+        declarations.append(CSSProperty(CSSPropertyID::Custom, parseDeclaration(parameter.name, writtenArgument ? writtenArgument.get() : parameter.defaultValue.get())));
+
+        RefPtr<const CSSVariableData> argument;
+        if (writtenArgument)
+            argument = renameValue(parameter.name, *writtenArgument, renameArgument);
+        RefPtr<const CSSVariableData> defaultValue;
+        if (RefPtr value = parameter.defaultValue)
+            defaultValue = renameValue(parameter.name, *value, renameDefaultValue);
+
+        // "If no such argument exists, the missing arguments take their default values instead."
+        // An argument without substitution functions either matches the type of the parameter or not, so first-valid() only
+        // chooses between the others and the default value when they are computed.
+        if (argument && defaultValue && !cssWideKeyword(*argument) && !CSSSubstitutionParser::containsSubstitutionFunctions(argument->tokenRange(), argument->context())) {
+            auto range = argument->tokenRange();
+            range.consumeWhitespace();
+            bool isValid = !range.atEnd() && (parameter.type.isUniversal() || CSSPropertyParser::isValidCustomPropertyValueForSyntax(parameter.type, range, argument->context()));
+            if (isValid)
+                defaultValue = nullptr;
+            else
+                argument = nullptr;
+        }
+
+        auto declarationWithHiddenName = [&] -> Ref<CSSCustomPropertyValue> {
+            if (argument && defaultValue) {
+                Vector<CSSParserToken> tokens { CSSParserToken(FunctionToken, "-internal-first-valid"_s, CSSParserToken::BlockStart), CSSParserToken(LeftBraceToken, CSSParserToken::BlockStart) };
+                tokens.appendVector(argument->tokens());
+                tokens.appendList({ CSSParserToken(RightBraceToken, CSSParserToken::BlockEnd), CSSParserToken(CommaToken), CSSParserToken(LeftBraceToken, CSSParserToken::BlockStart) });
+                tokens.appendVector(defaultValue->tokens());
+                tokens.appendList({ CSSParserToken(RightBraceToken, CSSParserToken::BlockEnd), CSSParserToken(RightParenthesisToken, CSSParserToken::BlockEnd) });
+                // FIXME: The URLs of the default value resolve against the stylesheet applying the mixin.
+                return CSSCustomPropertyValue::createUnresolved(hiddenName, CSSSubstitutionValue::create(CSSParserTokenRange { tokens }, { }, argument->context()));
+            }
+            return parseDeclaration(hiddenName, argument ? argument.get() : defaultValue.get());
+        }();
+        declarationsWithHiddenNames.append(CSSProperty(CSSPropertyID::Custom, WTF::move(declarationWithHiddenName)));
+
+        // "Also, a custom property registration with that name, a syntax of the parameter type, an inherit flag of "true",
+        // and no initial value, is added to the tree of that element."
+        // The registration doesn't depend on media queries: only the rules in the same conditions as the parameters refer to
+        // their hidden names, so it has no effect where they don't apply.
+        // FIXME: The resolvers of shadow trees ignore @property rules, so the parameters are untyped there.
+        if (!parameter.type.isUniversal()) {
+            StringBuilder syntax;
+            serializeCustomPropertySyntax(syntax, parameter.type);
+            m_collectedResolverMutatingRules.append({ StyleRuleProperty::create({ hiddenName, syntax.toString(), true, nullptr }), m_currentCascadeLayerIdentifier });
+        }
+    }
+
+    // Only the RuleSet has the declarations with the hidden names. The rule isn't from a sheet, so getMatchedCSSRules()
+    // doesn't expose it.
+    Ref rule = StyleRule::create(ImmutableStyleProperties::create(declarations.span(), HTMLStandardMode), false, WTF::move(selectorList));
+    Ref propertiesWithHiddenNames = ImmutableStyleProperties::create(declarationsWithHiddenNames.span(), HTMLStandardMode);
+    addStyleRuleWithSelectorList(rule->selectorList(), rule, propertiesWithHiddenNames.ptr());
 }
 
 // https://drafts.csswg.org/css-mixins/#contents-rule

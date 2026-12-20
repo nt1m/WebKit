@@ -75,10 +75,9 @@ private:
 
     void addStyleRuleWithHiddenNames(const StyleRule&);
     void addPrivateRule(StyleRulePrivate&);
-    enum class IsMixinBody : bool { No, Yes };
     class PrivateScopeForRules {
     public:
-        PrivateScopeForRules(RuleSetBuilder&, const Vector<Ref<StyleRuleBase>>&, IsMixinBody = IsMixinBody::No);
+        PrivateScopeForRules(RuleSetBuilder&, const Vector<Ref<StyleRuleBase>>&, const StyleRuleMixin* appliedMixin = nullptr);
         ~PrivateScopeForRules();
 
     private:
@@ -86,13 +85,14 @@ private:
         std::optional<size_t> m_previousPrivateScope;
         size_t m_privateScopeCount;
     };
-    void enterPrivateScope(const Vector<Ref<StyleRuleBase>>&, IsMixinBody);
+    void enterPrivateScope(const Vector<Ref<StyleRuleBase>>&, const StyleRuleMixin* appliedMixin);
     AtomString hiddenPrivatePropertyName(const AtomString&) const;
     RefPtr<StyleProperties> renamePrivateProperties(const StyleProperties&) const;
     Ref<const StyleRuleContainer> containerRuleWithHiddenNames(const StyleRuleContainer&) const;
 
     void collectMixins(const StyleRuleBase&);
     void applyMixin(const StyleRuleApply&);
+    void addMixinParameters(const StyleRuleMixin&, const StyleRuleApply&, std::optional<size_t> privateScopeOfApplyRule);
     void addMixinContents(const StyleRuleContents&);
     void addAppliedMixinRule(const StyleRule&);
     bool canAddForMixinApplication(unsigned cost = 1);

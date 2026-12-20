@@ -1,5 +1,5 @@
 
 PASS A private property in a shorthand applies to all its longhands
 PASS A shorthand referencing a private property keeps its other values
-FAIL A shorthand in a mixin referencing a parameter keeps its other values assert_equals: expected "2px" but got "0px"
+PASS A shorthand in a mixin referencing a parameter keeps its other values
 

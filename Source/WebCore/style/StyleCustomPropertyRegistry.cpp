@@ -107,15 +107,14 @@ void CustomPropertyRegistry::registerFromStylesheet(const StyleRuleProperty::Des
             initialValueTokensForViewportUnits = CSSVariableData::create(tokenRange);
             m_scope->document().setHasStyleWithViewportUnits();
         }
-    } else if (syntax->isUniversal()) {
+    } else {
         // "If the value of the syntax descriptor is the universal syntax definition, then the initial-value descriptor is optional.
         //  If omitted, the initial value of the property is the guaranteed-invalid value."
         // https://drafts.css-houdini.org/css-properties-values-api/#initial-value-descriptor
+        // The parser discards the other @property rules without an initial value, but typed mixin parameters have none.
+        // https://drafts.csswg.org/css-mixins/#evaluating-mixins
+        ASSERT(syntax->isUniversal() || isHiddenCustomPropertyName(descriptor.name));
         initialValue = CustomProperty::createForGuaranteedInvalid(descriptor.name);
-    } else {
-        // Should have been discarded at parse-time.
-        ASSERT_NOT_REACHED();
-        return;
     }
 
     auto property = CSSRegisteredCustomProperty {

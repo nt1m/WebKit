@@ -219,12 +219,15 @@
       @apply --m7(green);
     }
   </style>
-  <div><div id="e7" color-attr="var(--my-color)">This text should be green.</div></div>
+  <div><div id="e7" color-attr="var(--my-color)">This text should be black.</div></div>
   <script>
+    // "All mentions of the private property name in the mixin body are rewritten to a unique private name", and the
+    // attribute is not in the mixin body.
+    // https://drafts.csswg.org/css-mixins/#mixin-args
     test(() => {
       let target = document.getElementById('e7');
-      assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
-    }, 'var() can be accessed from attributes');
+      assert_equals(getComputedStyle(target).color, 'rgb(0, 0, 0)');
+    }, 'var() in attributes does not refer to the parameters');
   </script>
 
 

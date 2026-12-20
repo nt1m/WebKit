@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>CSS Mixins: typed parameters in a shadow tree</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#evaluating-mixins">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host"></div>
+<script>
+  test(() => {
+    const shadowRoot = document.getElementById('host').attachShadow({ mode: 'open' });
+    shadowRoot.innerHTML = `
+      <style>
+        @mixin --typed(--size <length>, --width <length>: 19px) {
+          & > .child { width: var(--size); height: var(--width); }
+        }
+        .parent { font-size: 10px; @apply --typed(2em, red); }
+        .child { font-size: 30px; }
+      </style>
+      <div class="parent"><div class="child"></div></div>
+    `;
+    const style = getComputedStyle(shadowRoot.querySelector('.child'));
+    assert_equals(style.width, '20px', 'The typed parameter is computed where the mixin is applied');
+    assert_equals(style.height, '19px', 'An argument that does not match the type uses the default value');
+  }, 'Typed mixin parameters work in a shadow tree');
+</script>

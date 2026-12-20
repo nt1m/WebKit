@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>CSS Mixins: parameters of a mixin applied by a rule that starts matching</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#mixin-args">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @mixin --width(--w) {
+    width: var(--w);
+  }
+  @mixin --child-color(--c) {
+    & > .child { color: var(--c, red); }
+  }
+  #class-target.on { @apply --width(10px); }
+  #attribute-target[data-on] { @apply --width(10px); }
+  #nested-target.on { @apply --child-color(green); }
+</style>
+<div id="class-target"></div>
+<div id="attribute-target"></div>
+<div id="nested-target"><div class="child" id="child"></div></div>
+<script>
+  test(() => {
+    const target = document.getElementById('class-target');
+    getComputedStyle(target).width;
+    target.classList.add('on');
+    assert_equals(getComputedStyle(target).width, '10px');
+  }, 'Adding a class applies a mixin with parameters');
+
+  test(() => {
+    const target = document.getElementById('attribute-target');
+    getComputedStyle(target).width;
+    target.setAttribute('data-on', '');
+    assert_equals(getComputedStyle(target).width, '10px');
+  }, 'Adding an attribute applies a mixin with parameters');
+
+  test(() => {
+    const target = document.getElementById('nested-target');
+    getComputedStyle(document.getElementById('child')).color;
+    target.classList.add('on');
+    assert_equals(getComputedStyle(document.getElementById('child')).color, 'rgb(0, 128, 0)');
+  }, 'Adding a class applies the parameters of a mixin with only nested rules');
+</script>
