@@ -47,5 +47,10 @@ NODELETE CSSParserTokenRange consumeFunction(CSSParserTokenRange&);
 
 NODELETE std::optional<CSSParserTokenRange> consumeArgument(CSSParserTokenRange&, unsigned index);
 
+// A comma-containing value can be passed as a single free-form-production argument by wrapping it in
+// curly braces. The braces are syntactic and the argument is the block's contents.
+// https://drafts.csswg.org/css-values-5/#component-function-commas
+NODELETE CSSParserTokenRange unwrapArgumentBraces(CSSParserTokenRange argument);
+
 } // namespace CSSPropertyParserHelpers
 } // namespace WebCore

@@ -93,4 +93,15 @@ std::optional<CSSParserTokenRange> consumeArgument(CSSParserTokenRange& range, u
     return argumentStart.rangeUntil(range);
 }
 
+CSSParserTokenRange unwrapArgumentBraces(CSSParserTokenRange argument)
+{
+    auto range = argument;
+    range.consumeWhitespace();
+    if (range.peek().type() != LeftBraceToken)
+        return argument;
+    auto contents = range.consumeBlock();
+    range.consumeWhitespace();
+    return range.atEnd() ? contents : argument;
+}
+
 } // namespace WebCore::CSSPropertyParserHelpers

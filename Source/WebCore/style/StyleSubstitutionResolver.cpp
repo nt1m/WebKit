@@ -94,20 +94,6 @@ static bool containsURLTokens(std::span<const CSSParserToken> tokens)
     return false;
 }
 
-// A comma-containing value can be passed as a single free-form-production argument by wrapping it in
-// curly braces. The braces are syntactic and the argument is the block's contents.
-// https://drafts.csswg.org/css-values-5/#component-function-commas
-NODELETE static CSSParserTokenRange unwrapArgumentBraces(CSSParserTokenRange argument)
-{
-    auto range = argument;
-    range.consumeWhitespace();
-    if (range.peek().type() != LeftBraceToken)
-        return argument;
-    auto contents = range.consumeBlock();
-    range.consumeWhitespace();
-    return range.atEnd() ? contents : argument;
-}
-
 void SubstitutionResolver::propagateAttrTaint(IsAttrTainted isAttrTainted, std::span<const CSSParserToken> tokens)
 {
     if (isAttrTainted != IsAttrTainted::Yes)
@@ -157,12 +143,12 @@ auto SubstitutionResolver::substituteVarArgumentGrammar(CSSParserTokenRange rang
     auto nameArgStart = range;
     while (!range.atEnd() && range.peek().type() != CommaToken)
         range.consumeComponentValue();
-    auto nameArgRange = unwrapArgumentBraces(nameArgStart.rangeUntil(range));
+    auto nameArgRange = CSSPropertyParserHelpers::unwrapArgumentBraces(nameArgStart.rangeUntil(range));
 
     std::optional<CSSParserTokenRange> fallbackRange;
     if (CSSPropertyParserHelpers::consumeCommaIncludingWhitespace(range)) {
         range.trimTrailingWhitespace();
-        fallbackRange = unwrapArgumentBraces(range);
+        fallbackRange = CSSPropertyParserHelpers::unwrapArgumentBraces(range);
     }
 
     auto parseName = [](CSSParserTokenRange nameRange) -> std::optional<AtomString> {
@@ -232,7 +218,7 @@ bool SubstitutionResolver::substituteEnvFunction(CSSParserTokenRange range, Vect
             return false;
         range.consumeIncludingWhitespace();
         range.trimTrailingWhitespace();
-        fallbackRange = unwrapArgumentBraces(range);
+        fallbackRange = CSSPropertyParserHelpers::unwrapArgumentBraces(range);
     }
 
     return substituteNamedValueOrFallback(name, fallbackRange, CSSValueID::Env, tokens, context, *indices);
@@ -525,7 +511,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
             auto argumentRange = CSSPropertyParserHelpers::consumeArgument(range, i);
             if (!argumentRange)
                 break;
-            auto substituted = substituteTokenRange(unwrapArgumentBraces(*argumentRange), m_substitutionValue->context());
+            auto substituted = substituteTokenRange(CSSPropertyParserHelpers::unwrapArgumentBraces(*argumentRange), m_substitutionValue->context());
             // A failed substitution leaves the argument guaranteed-invalid (empty) so it defaults via
             // first-valid(), rather than aborting. https://drafts.csswg.org/css-mixins/#replace-a-dashed-function
             result.append(substituted.value_or(Vector<CSSParserToken> { }));
@@ -683,7 +669,7 @@ auto SubstitutionResolver::substituteAttrArgumentGrammar(CSSParserTokenRange ran
 
     std::optional<CSSParserTokenRange> fallbackRange;
     if (CSSPropertyParserHelpers::consumeCommaIncludingWhitespace(range))
-        fallbackRange = unwrapArgumentBraces(range);
+        fallbackRange = CSSPropertyParserHelpers::unwrapArgumentBraces(range);
 
     auto substitutedFirstArg = substituteTokenRange(firstArgRange, context);
     if (!substitutedFirstArg)
@@ -968,7 +954,7 @@ bool SubstitutionResolver::substituteInternalAutoBaseFunction(CSSParserTokenRang
 
     auto selectedRange = isBaseAppearance() ? *secondArgRange : *firstArgRange;
 
-    auto selectedTokens = substituteTokenRange(unwrapArgumentBraces(selectedRange), context);
+    auto selectedTokens = substituteTokenRange(CSSPropertyParserHelpers::unwrapArgumentBraces(selectedRange), context);
     if (!selectedTokens)
         return false;
 
@@ -1024,7 +1010,7 @@ bool SubstitutionResolver::substituteIdentFunction(CSSParserTokenRange range, Ve
     // The argument is substituted first, then parsed as <ident-arg>+. The parts are concatenated with
     // no separator, so ident("--" attr(id)) makes a <dashed-ident> out of an attribute value.
 
-    auto substitutedArgument = substituteTokenRange(unwrapArgumentBraces(range), context);
+    auto substitutedArgument = substituteTokenRange(CSSPropertyParserHelpers::unwrapArgumentBraces(range), context);
     if (!substitutedArgument)
         return false;
 
@@ -1096,7 +1082,7 @@ bool SubstitutionResolver::substituteRandomItemFunction(CSSParserTokenRange rang
     if (index >= items.size())
         index = items.size() - 1;
 
-    auto selectedTokens = substituteTokenRange(unwrapArgumentBraces(items[index]), context);
+    auto selectedTokens = substituteTokenRange(CSSPropertyParserHelpers::unwrapArgumentBraces(items[index]), context);
     if (!selectedTokens)
         return false;
 
