@@ -100,6 +100,9 @@ WI.CSSRule = class CSSRule extends WI.Object
 
         if (this._style)
             this._style.ownerRule = this;
+
+        for (let applyRule of this._applyRules)
+            applyRule.ownerRule = this;
     }
 
     get stringId()

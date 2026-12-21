@@ -1,0 +1,436 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.ApplyRule.Editing");
+
+    async function nodeStylesForSelector(selector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let domNode = WI.domManager.nodeForId(await documentNode.querySelector(selector));
+        InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+        let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+        await domNodeStyles.refresh();
+        return domNodeStyles;
+    }
+
+    function ruleForSelector(domNodeStyles, selectorText)
+    {
+        return domNodeStyles.matchedRules.find((rule) => rule.selectorText === selectorText && !rule.appliedGroupings);
+    }
+
+    function logApplyRules(applyRules)
+    {
+        for (let applyRule of applyRules)
+            InspectorTest.log(`  ${applyRule.generateFormattedText()} adding ${applyRule.addedRules.length} rule(s)${applyRule.editable ? "" : " (can't be disabled)"}${applyRule.textEditable ? "" : " (prelude not editable)"}`);
+    }
+
+    async function styleSheetText(domNodeStyles)
+    {
+        let rule = domNodeStyles.matchedRules.find((rule) => rule.type === WI.CSSStyleSheet.Type.Author);
+        let {text} = await WI.assumingMainTarget().CSSAgent.getStyleSheetText(rule.ownerStyleSheet.id);
+        return text;
+    }
+
+    // The text of the rule for the selector in the style sheet.
+    async function logRuleText(domNodeStyles, selector)
+    {
+        let text = await styleSheetText(domNodeStyles);
+        let start = text.indexOf(selector + " {");
+        let depth = 0;
+        for (let end = text.indexOf("{", start); end < text.length; ++end) {
+            if (text[end] === "{")
+                ++depth;
+            else if (text[end] === "}" && !--depth) {
+                InspectorTest.log(text.substring(start, end + 1));
+                return;
+            }
+        }
+    }
+
+    function addTestCase({name, description, test})
+    {
+        suite.addTestCase({
+            name: "CSS.ApplyRule.Editing." + name,
+            description,
+            test,
+        });
+    }
+
+    addTestCase({
+        name: "SetText",
+        description: "Editing the prelude of an @apply rule should apply the new mixin.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#prelude");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#prelude").applyRules;
+            InspectorTest.expectThat(applyRule.textEditable, "The prelude of the @apply rule should be editable.");
+            await applyRule.setText("--blue");
+
+            InspectorTest.log("After editing the prelude:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#prelude").applyRules);
+            InspectorTest.expectEqual(ruleForSelector(domNodeStyles, "#prelude").applyRules[0], applyRule, "The @apply rule should be the same object.");
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "blue", "The declaration of the new mixin should be the effective one.");
+            await logRuleText(domNodeStyles, "#prelude");
+        },
+    });
+
+    addTestCase({
+        name: "SetTextOfApplyRuleWithContentsBlock",
+        description: "Editing the prelude of an @apply rule with a contents block should keep its contents block.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#prelude-with-contents-block");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#prelude-with-contents-block").applyRules;
+            await applyRule.setText("--with-other-contents");
+
+            InspectorTest.log("After editing the prelude:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#prelude-with-contents-block").applyRules);
+            await logRuleText(domNodeStyles, "#prelude-with-contents-block");
+        },
+    });
+
+    addTestCase({
+        name: "SetInvalidText",
+        description: "Editing the prelude of an @apply rule to something that isn't only a mixin name with its arguments should fail.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#prelude");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#prelude").applyRules;
+            let textBefore = await styleSheetText(domNodeStyles);
+            for (let text of ["blue", "--blue }", "--blue /*", "--blue; color: red", "--blue(", "--blue(\"", "--blue {}", "--blue --green"]) {
+                let failed = false;
+                await applyRule.setText(text).catch(() => {
+                    failed = true;
+                });
+                InspectorTest.expectThat(failed, `Editing the prelude to "${text}" should fail.`);
+            }
+            InspectorTest.expectEqual(await styleSheetText(domNodeStyles), textBefore, "The style sheet should not change.");
+        },
+    });
+
+    addTestCase({
+        name: "Disable",
+        description: "Disabling an @apply rule should comment it out, and keep the other @apply rules the same objects.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#toggled");
+            let applyRules = ruleForSelector(domNodeStyles, "#toggled").applyRules;
+            InspectorTest.log("Before:");
+            logApplyRules(applyRules);
+
+            for (let applyRule of applyRules)
+                await applyRule.setDisabled(true);
+
+            InspectorTest.log("After disabling them:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#toggled").applyRules);
+            InspectorTest.expectShallowEqual(ruleForSelector(domNodeStyles, "#toggled").applyRules, applyRules, "The @apply rules should be the same objects.");
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "red", "The declaration of the rule should be the effective one.");
+            await logRuleText(domNodeStyles, "#toggled");
+        },
+    });
+
+    addTestCase({
+        name: "Enable",
+        description: "Enabling a commented out @apply rule should uncomment it.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#toggled");
+            for (let applyRule of ruleForSelector(domNodeStyles, "#toggled").applyRules.toReversed())
+                await applyRule.setDisabled(false);
+
+            InspectorTest.log("After enabling them:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#toggled").applyRules);
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "green", "The declaration of the mixin should be the effective one.");
+            await logRuleText(domNodeStyles, "#toggled");
+        },
+    });
+
+    addTestCase({
+        name: "DisableBeforeOtherApplyRules",
+        description: "Disabling an @apply rule should keep the @apply rules after it, which have other identifiers now, the same objects.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#three");
+            let applyRules = ruleForSelector(domNodeStyles, "#three").applyRules;
+            let texts = applyRules.map((applyRule) => applyRule.text);
+            await applyRules[0].setDisabled(true);
+
+            InspectorTest.log("After disabling the first one:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#three").applyRules);
+            InspectorTest.expectShallowEqual(ruleForSelector(domNodeStyles, "#three").applyRules.map((applyRule) => applyRule.text), texts, "The @apply rules should be in the same order.");
+            InspectorTest.expectShallowEqual(ruleForSelector(domNodeStyles, "#three").applyRules, applyRules, "The @apply rules should be the same objects.");
+
+            await applyRules[0].setDisabled(false);
+        },
+    });
+
+    addTestCase({
+        name: "ToggleInGroupingWithDeclarations",
+        description: "An @apply rule of the declarations of a grouping should be disabled and enabled there.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#toggled-in-grouping-with-declarations");
+            let declarationsRule = domNodeStyles.matchedRules.find((rule) => rule.isImplicitlyNested && rule.applyRules.length);
+            let [applyRule] = declarationsRule.applyRules;
+            await applyRule.setDisabled(true);
+
+            InspectorTest.log("After disabling it:");
+            logApplyRules(declarationsRule.applyRules);
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "orange", "The declaration of the grouping should be the effective one.");
+            await logRuleText(domNodeStyles, "#toggled-in-grouping-with-declarations");
+
+            await applyRule.setDisabled(false);
+            InspectorTest.log("After enabling it:");
+            logApplyRules(declarationsRule.applyRules);
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "green", "The declaration of the mixin should be the effective one.");
+        },
+    });
+
+    addTestCase({
+        name: "UndoAndRedo",
+        description: "Disabling, enabling and editing @apply rules should be undone and redone one at a time.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#undo");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#undo").applyRules;
+            await applyRule.setDisabled(true);
+            await applyRule.setDisabled(false);
+            await applyRule.setText("--blue");
+            await logRuleText(domNodeStyles, "#undo");
+
+            for (let step of ["undo", "undo", "undo", "redo", "redo", "redo"]) {
+                await WI.domUndoCoordinator[step]();
+                await domNodeStyles.refresh();
+                InspectorTest.log(`After ${step === "undo" ? "undoing" : "redoing"}:`);
+                logApplyRules(ruleForSelector(domNodeStyles, "#undo").applyRules);
+            }
+        },
+    });
+
+    addTestCase({
+        name: "CommentedOutInSource",
+        description: "An @apply rule commented out in the style sheet should be a disabled @apply rule, with its text.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#commented-out");
+            logApplyRules(ruleForSelector(domNodeStyles, "#commented-out").applyRules);
+        },
+    });
+
+    addTestCase({
+        name: "EnableWithoutSemicolon",
+        description: "Enabling an @apply rule commented out without its semicolon should keep the declaration after it.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#without-semicolon");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#without-semicolon").applyRules;
+            await applyRule.setDisabled(false);
+
+            logApplyRules(ruleForSelector(domNodeStyles, "#without-semicolon").applyRules);
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "red", "The declaration after the @apply rule should be the effective one.");
+            await logRuleText(domNodeStyles, "#without-semicolon");
+        },
+    });
+
+    addTestCase({
+        name: "Comments",
+        description: "An @apply rule containing a comment can't be disabled, and a comment containing a comment isn't a disabled @apply rule.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#comments");
+            logApplyRules(ruleForSelector(domNodeStyles, "#comments").applyRules);
+        },
+    });
+
+    addTestCase({
+        name: "EditDeclarationsAfterDisabling",
+        description: "Editing the declarations of a rule should keep its disabled @apply rules.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#edited");
+            let rule = ruleForSelector(domNodeStyles, "#edited");
+            await rule.applyRules[0].setDisabled(true);
+            await logRuleText(domNodeStyles, "#edited");
+
+            let property = ruleForSelector(domNodeStyles, "#edited").style.enabledProperties.find((property) => property.name === "color");
+            let refreshed = domNodeStyles.awaitEvent(WI.DOMNodeStyles.Event.Refreshed);
+            property.rawValue = "green";
+            await refreshed;
+
+            InspectorTest.log("After editing a declaration:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#edited").applyRules);
+            await logRuleText(domNodeStyles, "#edited");
+
+            await WI.domUndoCoordinator.undo();
+            await domNodeStyles.refresh();
+            InspectorTest.log("After undoing the edit:");
+            await logRuleText(domNodeStyles, "#edited");
+        },
+    });
+
+    addTestCase({
+        name: "AddDeclarationToRuleWithDisabledApplyRule",
+        description: "Adding a declaration to a rule whose only @apply rule is disabled should keep it.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#only-disabled");
+            let style = ruleForSelector(domNodeStyles, "#only-disabled").style;
+            let refreshed = domNodeStyles.awaitEvent(WI.DOMNodeStyles.Event.Refreshed);
+            style.text = "color: green;";
+            await refreshed;
+
+            logApplyRules(ruleForSelector(domNodeStyles, "#only-disabled").applyRules);
+            await logRuleText(domNodeStyles, "#only-disabled");
+        },
+    });
+
+    addTestCase({
+        name: "StaleRange",
+        description: "Disabling an @apply rule with a range that isn't the one of an @apply rule anymore should fail.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#stale");
+            let rule = ruleForSelector(domNodeStyles, "#stale");
+            let {startLine, startColumn, endLine, endColumn} = rule.applyRules[0].ruleRange;
+
+            // An edit in the Sources tab moves the @apply rule.
+            let text = await styleSheetText(domNodeStyles);
+            await WI.assumingMainTarget().CSSAgent.setStyleSheetText(rule.ownerStyleSheet.id, text.replace("#stale {", "#stale {\n        color: green;"));
+
+            await InspectorTest.expectException(async () => {
+                await WI.assumingMainTarget().CSSAgent.setApplyRuleDisabled(rule.id, {startLine, startColumn, endLine, endColumn}, true);
+            });
+            await domNodeStyles.refresh();
+            await logRuleText(domNodeStyles, "#stale");
+        },
+    });
+
+    addTestCase({
+        name: "MixinBody",
+        description: "An @apply rule of a mixin body can be edited, but not disabled.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#mixin-body");
+            let [applyRule] = ruleForSelector(domNodeStyles, "#mixin-body").applyRules;
+            let nestedApplyRule = applyRule.mixinBodyItems.find((item) => item.applyRule).applyRule;
+            logApplyRules([nestedApplyRule]);
+
+            await nestedApplyRule.setText("--blue");
+            InspectorTest.log("After editing the prelude:");
+            logApplyRules(ruleForSelector(domNodeStyles, "#mixin-body").applyRules[0].mixinBodyItems.filter((item) => item.applyRule).map((item) => item.applyRule));
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color").value, "blue", "The declaration of the new mixin should be the effective one.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    @mixin --green {
+        color: green;
+    }
+
+    @mixin --blue {
+        color: blue;
+    }
+
+    @mixin --with-contents {
+        @contents;
+    }
+
+    @mixin --with-other-contents {
+        --other: 1;
+        @contents;
+    }
+
+    @mixin --nested {
+        @apply --green;
+    }
+
+    #prelude {
+        @apply --green;
+    }
+
+    #prelude-with-contents-block {
+        @apply --with-contents {
+            background-color: green;
+        }
+    }
+
+    #toggled {
+        color: red;
+        @apply --green;
+        @media (min-width: 0px) {
+            @apply --with-contents {
+                background-color: green;
+            }
+        }
+    }
+
+    #three {
+        @apply --green;
+        @apply --blue;
+        @apply --with-contents;
+    }
+
+    #undo {
+        @apply --green;
+    }
+
+    #toggled-in-grouping-with-declarations {
+        @media (min-width: 0px) {
+            color: orange;
+            @apply --green;
+        }
+    }
+
+    #commented-out {
+        /* @apply --green; */
+        @apply --blue;
+        /* A comment that isn't an @apply rule. */
+        @media (min-width: 0px) {
+            /* @APPLY --with-contents { color: green; margin: 0 } */
+        }
+    }
+
+    #without-semicolon {
+        /* @apply --blue */
+        color: red;
+    }
+
+    #comments {
+        @apply --with-contents {
+            /* color: red; */
+            background-color: green;
+        }
+        @apply --green /* A comment in the prelude. */;
+        /* @apply --blue { /* color: red; */
+    }
+
+    #edited {
+        color: red;
+        @apply --blue;
+        margin: 0px;
+    }
+
+    #only-disabled {
+        /* @apply --blue; */
+    }
+
+    #stale {
+        @apply --green;
+    }
+
+    #mixin-body {
+        @apply --nested;
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for editing and toggling @apply rules.</p>
+    <div id="prelude"></div>
+    <div id="prelude-with-contents-block"></div>
+    <div id="toggled"></div>
+    <div id="three"></div>
+    <div id="undo"></div>
+    <div id="toggled-in-grouping-with-declarations"></div>
+    <div id="commented-out"></div>
+    <div id="without-semicolon"></div>
+    <div id="comments"></div>
+    <div id="edited"></div>
+    <div id="only-disabled"></div>
+    <div id="stale"></div>
+    <div id="mixin-body"></div>
+</body>
+</html>

@@ -166,11 +166,11 @@
     content: url(../Images/Locked.svg);
 }
 
-.spreadsheet-css-declaration :is(.selector, .grouping).spreadsheet-rule-header-field {
+.spreadsheet-css-declaration :is(.selector, .grouping, .prelude).spreadsheet-rule-header-field {
     outline: none;
 }
 
-.spreadsheet-css-declaration :is(.selector, .grouping).spreadsheet-rule-header-field.editing {
+.spreadsheet-css-declaration :is(.selector, .grouping, .prelude).spreadsheet-rule-header-field.editing {
     display: inline-block;
     box-shadow: hsla(0, 0%, 0%, 0.5) 0 1px 3px;
     outline: none !important;
@@ -251,6 +251,11 @@
 
 .spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .prelude {
     white-space: pre-wrap;
+}
+
+/* Like a disabled declaration, the part of a disabled @apply rule that is commented out has the color of a comment. */
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .commented-out {
+    color: var(--syntax-highlight-comment-color);
 }
 
 .spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.no-matching-rules > .content {

@@ -215,6 +215,7 @@ public:
     ExceptionOr<void> setText(const String&);
     ExceptionOr<String> ruleHeaderText(const InspectorCSSId&);
     ExceptionOr<void> setRuleHeaderText(const InspectorCSSId&, const String& selector);
+    ExceptionOr<String> textWithApplyRuleDisabled(const InspectorCSSId& ruleId, const JSON::Object& range, bool disabled);
     ExceptionOr<CSSStyleRule*> addRule(const String& selector);
     ExceptionOr<void> deleteRule(const InspectorCSSId&);
     CSSRule* ruleForId(const InspectorCSSId&) const;
@@ -256,7 +257,9 @@ protected:
 private:
     void appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>&, CSSRule&, const CSSRule* outerAncestor);
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupingsInMixinApplications(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules);
-    Ref<Inspector::Protocol::CSS::ApplyRule> buildObjectForApplyRule(CSSRule&, CSSRule& block, const Style::RuleSet&, Style::InspectorCSSOMWrappers&, const Vector<size_t>& lineEndings);
+    RefPtr<CSSRuleSourceData> sourceDataForApplyRule(CSSRule&);
+    Ref<Inspector::Protocol::CSS::ApplyRule> buildObjectForApplyRule(CSSRule&, const CSSRuleSourceData*, CSSRule& block, const Style::RuleSet&, Style::InspectorCSSOMWrappers&, const Vector<size_t>& lineEndings);
+    RefPtr<Inspector::Protocol::CSS::ApplyRule> buildObjectForCommentedOutApplyRule(CSSRule& containingRule, const SourceRange&, CSSRule& block, const Vector<size_t>& lineEndings);
     friend class InspectorStyle;
 
     static void collectFlatRules(RefPtr<CSSRuleList>&&, Vector<RefPtr<CSSRule>>* result);
@@ -349,10 +352,13 @@ protected:
 class SetStyleSheetTextAction final : public StyleSheetAction {
     WTF_MAKE_NONCOPYABLE(SetStyleSheetTextAction);
 public:
-    SetStyleSheetTextAction(InspectorStyleSheet* styleSheet, const String& text)
+    enum class CanMerge : bool { No, Yes };
+
+    SetStyleSheetTextAction(InspectorStyleSheet* styleSheet, const String& text, CanMerge canMerge = CanMerge::Yes)
         : StyleSheetAction(styleSheet)
         , m_text(text)
         , m_pageRuleMutationCount(styleSheet ? styleSheet->pageRuleMutationCount() : 0)
+        , m_canMerge(canMerge)
     {
     }
 
@@ -408,7 +414,7 @@ private:
     String mergeId() final
     {
         RefPtr styleSheet = m_styleSheet.get();
-        if (!styleSheet)
+        if (!styleSheet || m_canMerge == CanMerge::No)
             return { };
         return makeString("SetStyleSheetText "_s, styleSheet->id());
     }
@@ -422,6 +428,7 @@ private:
     String m_text;
     String m_oldText;
     unsigned m_pageRuleMutationCount;
+    CanMerge m_canMerge;
 };
 
 class SetStyleTextAction final : public StyleSheetAction {

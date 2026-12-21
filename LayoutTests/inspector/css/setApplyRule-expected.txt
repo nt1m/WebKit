@@ -1,0 +1,164 @@
+Tests for editing and toggling @apply rules.
+
+
+== Running test suite: CSS.ApplyRule.Editing
+-- Running test case: CSS.ApplyRule.Editing.SetText
+PASS: The prelude of the @apply rule should be editable.
+After editing the prelude:
+  @apply --blue; adding 1 rule(s)
+PASS: The @apply rule should be the same object.
+PASS: The declaration of the new mixin should be the effective one.
+#prelude {
+        @apply --blue;
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.SetTextOfApplyRuleWithContentsBlock
+After editing the prelude:
+  @apply --with-other-contents { background-color: green; } adding 2 rule(s)
+#prelude-with-contents-block {
+        @apply --with-other-contents {
+            background-color: green;
+        }
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.SetInvalidText
+PASS: Editing the prelude to "blue" should fail.
+PASS: Editing the prelude to "--blue }" should fail.
+PASS: Editing the prelude to "--blue /*" should fail.
+PASS: Editing the prelude to "--blue; color: red" should fail.
+PASS: Editing the prelude to "--blue(" should fail.
+PASS: Editing the prelude to "--blue("" should fail.
+PASS: Editing the prelude to "--blue {}" should fail.
+PASS: Editing the prelude to "--blue --green" should fail.
+PASS: The style sheet should not change.
+
+-- Running test case: CSS.ApplyRule.Editing.Disable
+Before:
+  @apply --green; adding 1 rule(s)
+  @media (min-width: 0px) { @apply --with-contents { background-color: green; } } adding 1 rule(s)
+After disabling them:
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+  @media (min-width: 0px) { /* @apply --with-contents { background-color: green; } */ } adding 0 rule(s) (prelude not editable)
+PASS: The @apply rules should be the same objects.
+PASS: The declaration of the rule should be the effective one.
+#toggled {
+        color: red;
+        /* @apply --green; */
+        @media (min-width: 0px) {
+            /* @apply --with-contents {
+                background-color: green;
+            } */
+        }
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.Enable
+After enabling them:
+  @apply --green; adding 1 rule(s)
+  @media (min-width: 0px) { @apply --with-contents { background-color: green; } } adding 1 rule(s)
+PASS: The declaration of the mixin should be the effective one.
+#toggled {
+        color: red;
+        @apply --green;
+        @media (min-width: 0px) {
+            @apply --with-contents {
+                background-color: green;
+            }
+        }
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.DisableBeforeOtherApplyRules
+After disabling the first one:
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+  @apply --blue; adding 1 rule(s)
+  @apply --with-contents; adding 0 rule(s)
+PASS: The @apply rules should be in the same order.
+PASS: The @apply rules should be the same objects.
+
+-- Running test case: CSS.ApplyRule.Editing.ToggleInGroupingWithDeclarations
+After disabling it:
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+PASS: The declaration of the grouping should be the effective one.
+#toggled-in-grouping-with-declarations {
+        @media (min-width: 0px) {
+            color: orange;
+            /* @apply --green; */
+        }
+    }
+After enabling it:
+  @apply --green; adding 1 rule(s)
+PASS: The declaration of the mixin should be the effective one.
+
+-- Running test case: CSS.ApplyRule.Editing.UndoAndRedo
+#undo {
+        @apply --blue;
+    }
+After undoing:
+  @apply --green; adding 1 rule(s)
+After undoing:
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+After undoing:
+  @apply --green; adding 1 rule(s)
+After redoing:
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+After redoing:
+  @apply --green; adding 1 rule(s)
+After redoing:
+  @apply --blue; adding 1 rule(s)
+
+-- Running test case: CSS.ApplyRule.Editing.CommentedOutInSource
+  /* @apply --green; */ adding 0 rule(s) (prelude not editable)
+  @apply --blue; adding 1 rule(s)
+  @media (min-width: 0px) { /* @apply --with-contents { color: green; margin: 0 } */ } adding 0 rule(s) (prelude not editable)
+
+-- Running test case: CSS.ApplyRule.Editing.EnableWithoutSemicolon
+  @apply --blue; adding 1 rule(s)
+PASS: The declaration after the @apply rule should be the effective one.
+#without-semicolon {
+        @apply --blue;
+        color: red;
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.Comments
+  @apply --with-contents { /* color: red; */ background-color: green; } adding 1 rule(s) (can't be disabled)
+  @apply --green /* A comment in the prelude. */; adding 1 rule(s) (can't be disabled)
+
+-- Running test case: CSS.ApplyRule.Editing.EditDeclarationsAfterDisabling
+#edited {
+        color: red;
+        /* @apply --blue; */
+        margin: 0px;
+    }
+After editing a declaration:
+  /* @apply --blue; */ adding 0 rule(s) (prelude not editable)
+#edited {
+        color: green;
+    margin: 0px;
+        /* @apply --blue; */
+    }
+After undoing the edit:
+#edited {
+        color: red;
+        margin: 0px;
+        /* @apply --blue; */
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.AddDeclarationToRuleWithDisabledApplyRule
+  /* @apply --blue; */ adding 0 rule(s) (prelude not editable)
+#only-disabled {color: green;
+        /* @apply --blue; */
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.StaleRange
+PASS: Should produce an exception.
+Error: NotFoundError
+#stale {
+        color: green;
+        @apply --green;
+    }
+
+-- Running test case: CSS.ApplyRule.Editing.MixinBody
+  @apply --green; adding 1 rule(s) (can't be disabled)
+After editing the prelude:
+  @apply --blue; adding 1 rule(s) (can't be disabled)
+PASS: The declaration of the new mixin should be the effective one.
+

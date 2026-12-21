@@ -125,7 +125,7 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::Private:
         // These rules MUST be handled by the following methods in order to provide functionality in
         // and avoid mismatched lists of source data and CSSOM wrappers:
-        // - `isValidRuleHeaderText`, unless their header text isn't editable, like for @mixin, @apply and @contents
+        // - `isValidRuleHeaderText`, unless their header text isn't editable, like for @mixin and @contents
         // - `protocolGroupingTypeForStyleRuleType`
         // - `asCSSRuleList`
         // - `InspectorCSSOMWrappers::collect` .
@@ -193,6 +193,57 @@ static ASCIILiteral atRuleIdentifierForType(StyleRuleType styleRuleType)
     }
 }
 
+// The @apply rule of the text, if it is one, like the text of an @apply rule that Web Inspector commented out.
+static RefPtr<const StyleRuleApply> parseApplyRule(StringView text, Document* document)
+{
+    Ref styleSheet = StyleSheetContents::create(parserContextForDocument(document));
+    styleSheet->parseString(makeString("a{"_s, text, '}'));
+    if (styleSheet->childRules().size() != 1)
+        return nullptr;
+
+    RefPtr styleRule = dynamicDowncast<StyleRuleWithNesting>(styleSheet->childRules()[0]);
+    if (!styleRule || styleRule->nestedRules().size() != 1)
+        return nullptr;
+
+    return dynamicDowncast<StyleRuleApply>(styleRule->nestedRules()[0]);
+}
+
+// The prelude of an @apply rule is a <dashed-ident> or a <dashed-function>, which can't end the rule or the block containing it.
+static bool isValidApplyRulePrelude(const String& prelude, StyleRuleType styleRuleType, Document* document)
+{
+    auto tokenizer = CSSTokenizer::tryCreate(prelude);
+    if (!tokenizer)
+        return false;
+
+    auto tokenRange = tokenizer->tokenRange();
+    tokenRange.consumeWhitespace();
+    auto& nameToken = tokenRange.peek();
+    if ((nameToken.type() != IdentToken && nameToken.type() != FunctionToken) || !isCustomPropertyName(nameToken.value()))
+        return false;
+    if (nameToken.type() == IdentToken)
+        tokenRange.consume();
+    else
+        tokenRange.consumeBlock();
+    tokenRange.consumeWhitespace();
+    if (!tokenRange.atEnd())
+        return false;
+
+    // A prelude ending in a comment, a string or a function that isn't closed would contain the declaration after it.
+    constexpr auto declarationAfterPrelude = "--web-inspector-declaration-after-prelude"_s;
+    Ref styleSheet = StyleSheetContents::create(parserContextForDocument(document));
+    styleSheet->parseString(makeString("a{@apply "_s, prelude, styleRuleType == StyleRuleType::ApplyBlock ? " {}"_s : ";"_s, declarationAfterPrelude, ":0}"_s));
+    if (styleSheet->childRules().size() != 1)
+        return false;
+
+    RefPtr styleRule = dynamicDowncast<StyleRuleWithNesting>(styleSheet->childRules()[0]);
+    if (!styleRule || styleRule->nestedRules().size() != 2)
+        return false;
+
+    RefPtr applyRule = dynamicDowncast<StyleRuleApply>(styleRule->nestedRules()[0]);
+    RefPtr nestedDeclarations = dynamicDowncast<StyleRuleNestedDeclarations>(styleRule->nestedRules()[1]);
+    return applyRule && applyRule->type() == styleRuleType && nestedDeclarations && nestedDeclarations->properties().propertyCount() == 1 && !nestedDeclarations->properties().getCustomPropertyValue(declarationAfterPrelude).isEmpty();
+}
+
 static bool isValidRuleHeaderText(const String& headerText, StyleRuleType styleRuleType, Document* document, CSSParserEnum::NestedContext nestedContext = { })
 {
     auto expectedStyleRuleType = styleRuleType;
@@ -237,6 +288,9 @@ static bool isValidRuleHeaderText(const String& headerText, StyleRuleType styleR
         return !headerText.isEmpty() && isValidAtRuleHeaderText(makeString(atRuleIdentifierForType(styleRuleType), ' ', headerText, " {}"_s));
     case StyleRuleType::Keyframe:
         return !CSSPropertyParserHelpers::parseKeyframeKeyList(headerText, parserContextForDocument(document)).isEmpty();
+    case StyleRuleType::ApplyStatement:
+    case StyleRuleType::ApplyBlock:
+        return isValidApplyRulePrelude(headerText, styleRuleType, document);
     default:
         return false;
     }
@@ -676,6 +730,12 @@ void StyleSheetHandler::observeComment(unsigned startOffset, unsigned endOffset)
         return;
 
     auto commentText = commentTextView.toString();
+
+    // A comment can't contain a comment, so a comment start in it is from a comment that ended at its comment end.
+    if (commentTextView.startsWithIgnoringASCIICase("@apply"_s) && !commentTextView.contains("/*"_s) && parseApplyRule(commentText, protect(m_document.get()).get())) {
+        m_currentRuleDataStack.last()->commentedOutApplyRules.append({ startOffset, endOffset });
+        return;
+    }
     
     // FIXME: Use the actual rule type rather than STYLE_RULE?
     RuleSourceDataList sourceData;
@@ -1055,9 +1115,12 @@ static RefPtr<CSSRule> blockWithApplyRules(CSSRule& rule)
     return groupRule;
 }
 
-// The @apply rules of a block, outside of the style rules and the blocks with declarations nested in it.
-static void collectApplyRules(Vector<Ref<CSSRule>>& applyRules, CSSRule& parentRule)
+// The @apply rules of a block, outside of the style rules and the blocks with declarations nested in it, and the rules that can
+// contain them there.
+static void collectApplyRules(Vector<Ref<CSSRule>>& applyRules, Vector<Ref<CSSRule>>& containingRules, CSSRule& parentRule)
 {
+    containingRules.append(parentRule);
+
     RefPtr childRules = asCSSRuleList(&parentRule);
     if (!childRules)
         return;
@@ -1074,7 +1137,7 @@ static void collectApplyRules(Vector<Ref<CSSRule>>& applyRules, CSSRule& parentR
             break;
         default:
             if (isGroupRuleOfStyleRuleBlock(*childRule) && !firstNestedDeclarationsRule(*childRule))
-                collectApplyRules(applyRules, *childRule);
+                collectApplyRules(applyRules, containingRules, *childRule);
             break;
         }
     }
@@ -1093,6 +1156,63 @@ static bool isPreludeOfApplyRule(const String& prelude, const StyleRuleApply& ap
     return (token.type() == IdentToken || token.type() == FunctionToken) && token.value() == applyRule.name();
 }
 
+static const StyleRuleApply& styleRuleApplyFor(const CSSRule& rule)
+{
+    if (auto* applyBlockRule = dynamicDowncast<CSSApplyBlockRule>(rule))
+        return applyBlockRule->styleRuleApply();
+    return uncheckedDowncast<CSSApplyStatementRule>(rule).styleRuleApply();
+}
+
+// The range of an @apply rule, from its at-keyword to the end of its block or its semicolon.
+static std::optional<SourceRange> applyRuleRange(StringView text, const CSSRuleSourceData& sourceData)
+{
+    constexpr auto atKeyword = "@apply"_s;
+
+    auto start = sourceData.ruleHeaderRange.start;
+    while (start && isASCIIWhitespace(text[start - 1]))
+        --start;
+    if (start < atKeyword.length() || !equalIgnoringASCIICase(text.substring(start - atKeyword.length(), atKeyword.length()), atKeyword))
+        return std::nullopt;
+    start -= atKeyword.length();
+
+    if (sourceData.type == StyleRuleType::ApplyBlock) {
+        auto end = sourceData.ruleBodyRange.end;
+        if (end >= text.length() || text[end] != '}')
+            return std::nullopt;
+        return SourceRange { start, end + 1 };
+    }
+
+    // The last statement of a block doesn't need its semicolon.
+    auto end = sourceData.ruleHeaderRange.end;
+    auto semicolon = end;
+    while (semicolon < text.length() && isASCIIWhitespace(text[semicolon]))
+        ++semicolon;
+    if (semicolon < text.length() && text[semicolon] == ';')
+        end = semicolon + 1;
+    return SourceRange { start, end };
+}
+
+// The source data of an @apply rule, if it matches the CSSOM.
+RefPtr<CSSRuleSourceData> InspectorStyleSheet::sourceDataForApplyRule(CSSRule& rule)
+{
+    if (!ensureParsedDataReady())
+        return nullptr;
+
+    RefPtr sourceData = ruleSourceDataFor(&rule);
+    if (!sourceData || !isPreludeOfApplyRule(m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()), styleRuleApplyFor(rule)))
+        return nullptr;
+    return sourceData;
+}
+
+// Web Inspector disables an @apply rule by commenting it out, which a comment in it would end.
+static std::optional<SourceRange> rangeOfApplyRuleToDisable(StringView styleSheetText, const CSSRuleSourceData& sourceData)
+{
+    auto range = applyRuleRange(styleSheetText, sourceData);
+    if (!range || styleSheetText.substring(range->start, range->length()).contains("*/"_s))
+        return std::nullopt;
+    return range;
+}
+
 RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>> InspectorStyleSheet::buildArrayForApplyRules(CSSRule& rule, const Style::RuleSet& ruleSet, Style::InspectorCSSOMWrappers& inspectorCSSOMWrappers)
 {
     RefPtr block = blockWithApplyRules(rule);
@@ -1100,44 +1220,199 @@ RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>> InspectorStyleSheet::
         return nullptr;
 
     Vector<Ref<CSSRule>> applyRules;
-    collectApplyRules(applyRules, *block);
-    if (applyRules.isEmpty())
+    Vector<Ref<CSSRule>> containingRules;
+    collectApplyRules(applyRules, containingRules, *block);
+
+    // Web Inspector disables an @apply rule by commenting it out, so the rule containing the comment is the one where the
+    // @apply rule was.
+    Vector<std::pair<Ref<CSSRule>, SourceRange>> commentedOutApplyRules;
+    if (ensureParsedDataReady()) {
+        for (auto& containingRule : containingRules) {
+            if (RefPtr sourceData = ruleSourceDataFor(containingRule.ptr())) {
+                for (auto& range : sourceData->commentedOutApplyRules)
+                    commentedOutApplyRules.append({ containingRule, range });
+            }
+        }
+    }
+
+    if (applyRules.isEmpty() && commentedOutApplyRules.isEmpty())
         return nullptr;
 
+    // The @apply rules are in the order of the style sheet, which the CSSOM can't give for the commented out ones.
     auto lineEndings = this->lineEndings();
+    Vector<std::pair<unsigned, Ref<Inspector::Protocol::CSS::ApplyRule>>> applyRulePayloads;
+    for (auto& applyRule : applyRules) {
+        RefPtr sourceData = sourceDataForApplyRule(applyRule);
+        applyRulePayloads.append({ sourceData ? sourceData->ruleHeaderRange.start : 0, buildObjectForApplyRule(applyRule, sourceData.get(), *block, ruleSet, inspectorCSSOMWrappers, lineEndings) });
+    }
+    for (auto& [containingRule, range] : commentedOutApplyRules) {
+        if (auto payload = buildObjectForCommentedOutApplyRule(containingRule, range, *block, lineEndings))
+            applyRulePayloads.append({ range.start, payload.releaseNonNull() });
+    }
+    std::ranges::stable_sort(applyRulePayloads, { }, [](auto& entry) {
+        return entry.first;
+    });
+
     auto applyRulesPayload = JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>::create();
-    for (auto& applyRule : applyRules)
-        applyRulesPayload->addItem(buildObjectForApplyRule(applyRule, *block, ruleSet, inspectorCSSOMWrappers, lineEndings));
+    for (auto& [offset, payload] : applyRulePayloads)
+        applyRulesPayload->addItem(WTF::move(payload));
     return applyRulesPayload;
 }
 
-// The mixin is the one that the RuleSet that the style rule matched in has for the name of the @apply rule.
-Ref<Inspector::Protocol::CSS::ApplyRule> InspectorStyleSheet::buildObjectForApplyRule(CSSRule& rule, CSSRule& block, const Style::RuleSet& ruleSet, Style::InspectorCSSOMWrappers& inspectorCSSOMWrappers, const Vector<size_t>& lineEndings)
+RefPtr<Inspector::Protocol::CSS::ApplyRule> InspectorStyleSheet::buildObjectForCommentedOutApplyRule(CSSRule& containingRule, const SourceRange& range, CSSRule& block, const Vector<size_t>& lineEndings)
 {
-    RefPtr applyBlockRule = dynamicDowncast<CSSApplyBlockRule>(rule);
-    auto& applyRule = applyBlockRule ? applyBlockRule->styleRuleApply() : uncheckedDowncast<CSSApplyStatementRule>(rule).styleRuleApply();
+    // The comment is well-formed, with "/*" and "*/" around the rule, and the rule is parsed in a style rule, where it was.
+    constexpr auto styleRulePrefix = "a{"_s;
+    auto ruleText = m_parsedStyleSheet->text().substring(range.start + 2, range.length() - 4);
+    auto parsedText = makeString(styleRulePrefix, ruleText, '}');
+    auto offsetInStyleSheet = [&](unsigned offsetInParsedText) -> unsigned {
+        return range.start + 2 + offsetInParsedText - styleRulePrefix.length();
+    };
 
-    String text;
-    RefPtr<Inspector::Protocol::CSS::SourceRange> range;
-    if (RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(&rule) : nullptr) {
-        auto prelude = m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length());
-        if (isPreludeOfApplyRule(prelude, applyRule)) {
-            text = WTF::move(prelude);
-            range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings);
+    RefPtr document = ownerDocument();
+    Ref styleSheet = StyleSheetContents::create();
+    RuleSourceDataList ruleSourceData;
+    StyleSheetHandler handler(parsedText, document.get(), &ruleSourceData);
+    CSSParser::parseStyleSheetForInspector(parsedText, parserContextForDocument(document.get()), styleSheet, handler);
+    if (ruleSourceData.size() != 1 || ruleSourceData[0]->childRules.size() != 1)
+        return nullptr;
+
+    Ref sourceData = ruleSourceData[0]->childRules[0];
+    if (sourceData->type != StyleRuleType::ApplyStatement && sourceData->type != StyleRuleType::ApplyBlock)
+        return nullptr;
+
+    // Like for the @apply rules that aren't commented out, the text is the one of the style sheet.
+    auto payload = Inspector::Protocol::CSS::ApplyRule::create()
+        .setText(parsedText.substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()))
+        .release();
+    payload->setDisabled(true);
+
+    if (auto preludeRange = buildSourceRangeObject({ offsetInStyleSheet(sourceData->ruleHeaderRange.start), offsetInStyleSheet(sourceData->ruleHeaderRange.end) }, lineEndings))
+        payload->setRange(preludeRange.releaseNonNull());
+
+    if (auto ruleRange = buildSourceRangeObject(range, lineEndings))
+        payload->setRuleRange(ruleRange.releaseNonNull());
+
+    auto groupingsPayload = JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>::create();
+    if (&containingRule != &block) {
+        if (auto grouping = buildObjectForGrouping(&containingRule))
+            groupingsPayload->addItem(grouping.releaseNonNull());
+        appendGroupings(groupingsPayload, containingRule, &block);
+    }
+    if (groupingsPayload->length())
+        payload->setGroupings(WTF::move(groupingsPayload));
+
+    if (sourceData->type == StyleRuleType::ApplyBlock) {
+        auto contentsBlockPayload = JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyle>::create();
+        for (auto& childSourceData : sourceData->childRules) {
+            if (!childSourceData->styleSourceData)
+                continue;
+
+            auto propertiesPayload = JSON::ArrayOf<Inspector::Protocol::CSS::CSSProperty>::create();
+            for (auto& propertyData : childSourceData->styleSourceData->propertyData) {
+                // The ranges of the declarations are from the start of the block.
+                auto start = childSourceData->ruleBodyRange.start + propertyData.range.start;
+                auto propertyPayload = Inspector::Protocol::CSS::CSSProperty::create()
+                    .setName(propertyData.name)
+                    .setValue(propertyData.value)
+                    .release();
+                propertyPayload->setText(parsedText.substring(start, propertyData.range.length()));
+                if (auto propertyRange = buildSourceRangeObject({ offsetInStyleSheet(start), offsetInStyleSheet(start + propertyData.range.length()) }, lineEndings))
+                    propertyPayload->setRange(propertyRange.releaseNonNull());
+                propertiesPayload->addItem(WTF::move(propertyPayload));
+            }
+            contentsBlockPayload->addItem(Inspector::Protocol::CSS::CSSStyle::create()
+                .setCssProperties(WTF::move(propertiesPayload))
+                .setShorthandEntries(JSON::ArrayOf<Inspector::Protocol::CSS::ShorthandEntry>::create())
+                .release());
+        }
+        payload->setContentsBlock(WTF::move(contentsBlockPayload));
+    }
+
+    return payload;
+}
+
+static bool isProtocolRange(const SourceRange& range, const JSON::Object& protocolRange, const Vector<size_t>& lineEndings)
+{
+    if (lineEndings.isEmpty())
+        return false;
+
+    auto start = ContentSearchUtilities::textPositionFromOffset(range.start, lineEndings);
+    auto end = ContentSearchUtilities::textPositionFromOffset(range.end, lineEndings);
+    return protocolRange.getInteger("startLine"_s) == start.m_line.zeroBasedInt()
+        && protocolRange.getInteger("startColumn"_s) == start.m_column.zeroBasedInt()
+        && protocolRange.getInteger("endLine"_s) == end.m_line.zeroBasedInt()
+        && protocolRange.getInteger("endColumn"_s) == end.m_column.zeroBasedInt();
+}
+
+// The range is the one that the @apply rule has in the style sheet, so an @apply rule that changed since isn't changed.
+ExceptionOr<String> InspectorStyleSheet::textWithApplyRuleDisabled(const InspectorCSSId& ruleId, const JSON::Object& protocolRange, bool disabled)
+{
+    RefPtr rule = ruleForId(ruleId);
+    RefPtr block = rule ? blockWithApplyRules(*rule) : nullptr;
+    if (!block || !ensureParsedDataReady())
+        return Exception { ExceptionCode::NotFoundError };
+
+    Vector<Ref<CSSRule>> applyRules;
+    Vector<Ref<CSSRule>> containingRules;
+    collectApplyRules(applyRules, containingRules, *block);
+
+    const String& styleSheetText = m_parsedStyleSheet->text();
+    auto lineEndings = this->lineEndings();
+    if (disabled) {
+        for (auto& applyRule : applyRules) {
+            RefPtr sourceData = sourceDataForApplyRule(applyRule);
+            auto range = sourceData ? rangeOfApplyRuleToDisable(styleSheetText, *sourceData) : std::nullopt;
+            if (range && isProtocolRange(*range, protocolRange, lineEndings))
+                return makeStringByReplacing(styleSheetText, range->start, range->length(), makeString("/* "_s, StringView(styleSheetText).substring(range->start, range->length()), " */"_s));
+        }
+        return Exception { ExceptionCode::NotFoundError };
+    }
+
+    std::optional<SourceRange> range;
+    for (auto& containingRule : containingRules) {
+        if (RefPtr sourceData = ruleSourceDataFor(containingRule.ptr())) {
+            for (auto& commentRange : sourceData->commentedOutApplyRules) {
+                if (isProtocolRange(commentRange, protocolRange, lineEndings))
+                    range = commentRange;
+            }
         }
     }
-    if (text.isNull())
-        text = serializedPreludeOfMixinRule(rule);
+    if (!range)
+        return Exception { ExceptionCode::NotFoundError };
+
+    auto ruleText = StringView(styleSheetText).substring(range->start + 2, range->length() - 4).trim(deprecatedIsSpaceOrNewline);
+    RefPtr applyRule = parseApplyRule(ruleText, protect(ownerDocument()).get());
+    if (!applyRule)
+        return Exception { ExceptionCode::NotFoundError };
+
+    // The last statement of a block doesn't need its semicolon, unlike the statement before a declaration.
+    auto separator = applyRule->type() == StyleRuleType::ApplyStatement && !ruleText.endsWith(';') ? ";"_s : ""_s;
+    return makeStringByReplacing(styleSheetText, range->start, range->length(), makeString(ruleText, separator));
+}
+
+// The mixin is the one that the RuleSet that the style rule matched in has for the name of the @apply rule.
+Ref<Inspector::Protocol::CSS::ApplyRule> InspectorStyleSheet::buildObjectForApplyRule(CSSRule& rule, const CSSRuleSourceData* sourceData, CSSRule& block, const Style::RuleSet& ruleSet, Style::InspectorCSSOMWrappers& inspectorCSSOMWrappers, const Vector<size_t>& lineEndings)
+{
+    RefPtr applyBlockRule = dynamicDowncast<CSSApplyBlockRule>(rule);
+    auto& applyRule = styleRuleApplyFor(rule);
 
     auto payload = Inspector::Protocol::CSS::ApplyRule::create()
-        .setText(text)
+        .setText(sourceData ? m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()) : serializedPreludeOfMixinRule(rule))
         .release();
 
     if (auto ruleId = ruleOrStyleId(&rule).asProtocolValue<Inspector::Protocol::CSS::CSSRuleId>())
         payload->setRuleId(ruleId.releaseNonNull());
 
-    if (range)
-        payload->setRange(range.releaseNonNull());
+    if (sourceData) {
+        if (auto range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings))
+            payload->setRange(range.releaseNonNull());
+    }
+
+    if (auto ruleRange = sourceData ? rangeOfApplyRuleToDisable(m_parsedStyleSheet->text(), *sourceData) : std::nullopt) {
+        if (auto ruleRangePayload = buildSourceRangeObject(*ruleRange, lineEndings))
+            payload->setRuleRange(ruleRangePayload.releaseNonNull());
+    }
 
     auto groupingsPayload = JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>::create();
     appendGroupings(groupingsPayload, rule, &block);
@@ -1613,6 +1888,10 @@ ExceptionOr<void> InspectorStyleSheet::setRuleHeaderText(const InspectorCSSId& i
     if (!sourceData)
         return Exception { ExceptionCode::NotFoundError };
 
+    // The source data of an @apply rule can be the one of another @apply rule.
+    if ((rule->styleRuleType() == StyleRuleType::ApplyStatement || rule->styleRuleType() == StyleRuleType::ApplyBlock) && !sourceDataForApplyRule(*rule))
+        return Exception { ExceptionCode::NotFoundError };
+
     String sheetText = m_parsedStyleSheet->text();
 
     if (!useCSSOMFastPath
@@ -2038,10 +2317,13 @@ ExceptionOr<void> InspectorStyleSheet::setRuleStyleText(const InspectorCSSId& id
 
     auto& properties = sourceData->styleSourceData->propertyData;
 
+    // Like the child rules, the @apply rules that Web Inspector commented out aren't declarations.
+    auto& commentedOutApplyRules = logicalContainingRuleSourceData->commentedOutApplyRules;
+
     unsigned editStart;
     unsigned editEnd;
     bool isTargetedReplacement;
-    if (!sourceData->isImplicitlyNested && logicalContainingRuleSourceData->childRules.isEmpty()) {
+    if (!sourceData->isImplicitlyNested && logicalContainingRuleSourceData->childRules.isEmpty() && commentedOutApplyRules.isEmpty()) {
         // Simple rule with no child rules: replace the full body range.
         editStart = logicalContainingRuleSourceData->ruleBodyRange.start;
         editEnd = logicalContainingRuleSourceData->ruleBodyRange.end;
@@ -2068,8 +2350,25 @@ ExceptionOr<void> InspectorStyleSheet::setRuleStyleText(const InspectorCSSId& id
     if (outOldStyleDeclarationText)
         *outOldStyleDeclarationText = cssStyleDeclaration->cssText();
 
+    // The @apply rules commented out between the declarations stay, after them with the whitespace before them, and undoing the
+    // edit doesn't add them again.
+    StringBuilder oldRuleText;
+    StringBuilder commentedOutApplyRulesText;
+    unsigned oldRuleTextStart = editStart;
+    for (auto& range : commentedOutApplyRules) {
+        if (range.start < editStart || range.end > editEnd)
+            continue;
+        auto whitespaceStart = range.start;
+        while (whitespaceStart > oldRuleTextStart && isASCIIWhitespace(styleSheetText[whitespaceStart - 1]))
+            --whitespaceStart;
+        oldRuleText.append(StringView(styleSheetText).substring(oldRuleTextStart, whitespaceStart - oldRuleTextStart));
+        commentedOutApplyRulesText.append(StringView(styleSheetText).substring(whitespaceStart, range.end - whitespaceStart));
+        oldRuleTextStart = range.end;
+    }
+    oldRuleText.append(StringView(styleSheetText).substring(oldRuleTextStart, editEnd - oldRuleTextStart));
+
     if (outOldRuleText)
-        *outOldRuleText = styleSheetText.substring(editStart, editEnd - editStart);
+        *outOldRuleText = oldRuleText.toString();
 
     cssStyleDeclaration->setCssText(newStyleDeclarationText);
 
@@ -2083,7 +2382,7 @@ ExceptionOr<void> InspectorStyleSheet::setRuleStyleText(const InspectorCSSId& id
         replacementText = newStyleDeclarationText.trim(deprecatedIsSpaceOrNewline);
     } else
         replacementText = newStyleDeclarationText;
-    m_parsedStyleSheet->setText(makeStringByReplacing(styleSheetText, editStart, editEnd - editStart, replacementText));
+    m_parsedStyleSheet->setText(makeStringByReplacing(styleSheetText, editStart, editEnd - editStart, makeString(replacementText, commentedOutApplyRulesText.toString())));
     fireStyleSheetChanged();
 
     return { };

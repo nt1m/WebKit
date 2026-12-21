@@ -200,7 +200,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
             let section = this._sections[index];
             if (section.editable) {
                 if (delta < 0)
-                    section.startEditingLastProperty();
+                    section.startEditingLastField();
                 else
                     section.startEditingFirstGroupingOrRuleSelector();
                 break;

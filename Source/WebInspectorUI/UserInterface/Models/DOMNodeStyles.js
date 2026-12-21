@@ -36,6 +36,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         this._stylesMap = new Multimap;
         this._groupingsMap = new Map;
         this._applyRuleForAddedRule = new Map;
+        this._applyRulesChanged = false;
 
         this._matchedRules = [];
         this._inheritedRules = [];
@@ -256,6 +257,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             this._stylesMap = new Multimap;
             this._groupingsMap = new Map;
             this._applyRuleForAddedRule = new Map;
+            this._applyRulesChanged = false;
 
             this._matchedRules = parseRuleMatchArrayPayload(matchedRulesPayload, this._node);
 
@@ -343,7 +345,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             else
                 this._computedStyle = new WI.CSSStyleDeclaration(this, null, null, WI.CSSStyleDeclaration.Type.Computed, this._node, false, null, properties);
 
-            let significantChange = false;
+            let significantChange = this._applyRulesChanged;
             for (let [key, styles] of this._stylesMap.sets()) {
                 // Check if the same key exists in the previous map and has the same style objects.
                 let previousStyles = this._previousStylesMap.get(key);
@@ -832,7 +834,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         let rule = this._rulesMap.get(mapKey);
 
         // The rules that the @apply rules of a rule add can have the inherited declarations.
-        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule, true, {appliedRulesKey, keepWithoutInheritedProperties: !!payload.applyRules?.length});
+        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule, true, {appliedRulesKey, keepWithoutInheritedProperties: !!payload.applyRules?.some((applyRulePayload) => !applyRulePayload.disabled)});
         if (!style)
             return null;
 
@@ -909,8 +911,10 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         let appliedGroupings = payload.appliedGroupings?.map(parseGroupingPayload) || null;
 
-        let previousApplyRules = new Map(rule?.applyRules.map((applyRule) => [applyRule.stringId, applyRule]));
-        let applyRules = payload.applyRules?.map((applyRulePayload) => {
+        // Disabling an @apply rule removes it from the CSSOM, which changes the identifiers of the rules after it, so the @apply
+        // rules of a rule are the same objects by their position in it.
+        let previousApplyRules = rule?.applyRules || [];
+        let applyRules = payload.applyRules?.map((applyRulePayload, index) => {
             let applyRuleSourceCodeLocation = null;
             if (applyRulePayload.range) {
                 applyRuleSourceCodeLocation = DOMNodeStyles.createSourceCodeLocation(payload.sourceURL, {
@@ -921,10 +925,15 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                 applyRuleSourceCodeLocation = styleSheet?.offsetSourceCodeLocation(applyRuleSourceCodeLocation) ?? applyRuleSourceCodeLocation;
             }
 
+            let ruleRange = applyRulePayload.ruleRange;
             let applyRuleProperties = {
+                nodeStyles: this,
+                ownerStyleSheet: styleSheet,
                 id: applyRulePayload.ruleId,
                 text: applyRulePayload.text,
                 sourceCodeLocation: applyRuleSourceCodeLocation,
+                ruleRange: ruleRange ? new WI.TextRange(ruleRange.startLine, ruleRange.startColumn, ruleRange.endLine, ruleRange.endColumn) : null,
+                disabled: applyRulePayload.disabled,
                 groupings: applyRulePayload.groupings?.map(parseGroupingPayload),
                 contentsBlock: applyRulePayload.contentsBlock?.flatMap((stylePayload) => stylePayload.cssProperties.filter((propertyPayload) => propertyPayload.text).map((propertyPayload) => propertyPayload.text)),
                 mixin: applyRulePayload.mixin ? parseGroupingPayload(applyRulePayload.mixin) : null,
@@ -932,13 +941,17 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             };
 
             // An @apply rule stays the same object, so that its view stays too.
-            let applyRule = previousApplyRules.take(WI.CSSApplyRule.keyForPayload(applyRulePayload));
+            let applyRule = previousApplyRules[index];
             if (!applyRule)
                 return new WI.CSSApplyRule(applyRuleProperties);
 
             applyRule.update(applyRuleProperties);
             return applyRule;
-        });
+        }) || [];
+
+        // The sections only show other @apply rules after a significant change.
+        if (rule && applyRules.length !== previousApplyRules.length)
+            this._applyRulesChanged = true;
 
         if (rule) {
             rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings, applyRules});

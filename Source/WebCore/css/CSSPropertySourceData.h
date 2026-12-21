@@ -47,6 +47,8 @@ struct SourceRange {
     NODELETE SourceRange(unsigned start, unsigned end);
     NODELETE unsigned length() const;
 
+    friend bool operator==(const SourceRange&, const SourceRange&) = default;
+
     unsigned start;
     unsigned end;
 };
@@ -106,6 +108,9 @@ struct CSSRuleSourceData : public RefCounted<CSSRuleSourceData> {
     RefPtr<CSSStyleSourceData> styleSourceData;
 
     RuleSourceDataList childRules;
+
+    // The ranges of the comments of the rule body that are @apply rules, like the ones that Web Inspector disables.
+    Vector<SourceRange> commentedOutApplyRules;
 
     bool isImplicitlyNested { false };
     bool containsImplicitlyNestedProperties { false };

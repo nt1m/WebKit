@@ -510,6 +510,33 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent:
     return makeUnexpected("Internal error: missing grouping payload"_s);
 }
 
+Inspector::CommandResult<void> FrameCSSAgent::setApplyRuleDisabled(Ref<JSON::Object>&& ruleId, Ref<JSON::Object>&& range, bool disabled)
+{
+    Inspector::Protocol::ErrorString errorString;
+
+    InspectorCSSId compoundId { WTF::move(ruleId) };
+    ASSERT(!compoundId.isEmpty());
+
+    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId());
+    if (!inspectorStyleSheet)
+        return makeUnexpected(errorString);
+
+    Ref agents = m_instrumentingAgents.get();
+    CheckedPtr domAgent = agents->persistentFrameDOMAgent();
+    if (!domAgent)
+        return makeUnexpected("DOM domain must be enabled"_s);
+
+    auto text = inspectorStyleSheet->textWithApplyRuleDisabled(compoundId, range, disabled);
+    if (text.hasException())
+        return makeUnexpected(InspectorDOMAgent::toErrorString(text.releaseException()));
+
+    auto performResult = domAgent->history()->perform(makeUnique<SetStyleSheetTextAction>(inspectorStyleSheet.get(), text.releaseReturnValue(), SetStyleSheetTextAction::CanMerge::No));
+    if (performResult.hasException())
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+
+    return { };
+}
+
 Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::createStyleSheet(const Inspector::Protocol::Network::FrameId&)
 {
     RefPtr document = m_inspectedFrame->document();

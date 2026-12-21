@@ -218,9 +218,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             this._propertiesEditor.startEditingFirstProperty();
     }
 
-    startEditingLastProperty()
+    startEditingLastField()
     {
-        this._editors.findLast((editor) => editor.style.editable).startEditingLastProperty();
+        this._startEditingField(this._editableFields.at(-1), -1);
     }
 
     highlightProperty(property)
@@ -316,7 +316,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorStartEditingAdjacentRule(propertiesEditor, delta)
     {
-        this._startEditingAdjacentEditor(propertiesEditor, delta);
+        this._startEditingAdjacentField(propertiesEditor, delta);
     }
 
     spreadsheetCSSStyleDeclarationEditorPropertyBlur(event, property)
@@ -348,9 +348,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     // SpreadsheetApplyRule delegate
 
-    spreadsheetApplyRuleStartEditingAdjacentRule(applyRuleView, editor, delta)
+    spreadsheetApplyRuleStartEditingAdjacentRule(applyRuleView, field, delta)
     {
-        this._startEditingAdjacentEditor(editor, delta);
+        this._startEditingAdjacentField(field, delta);
     }
 
     spreadsheetApplyRulePropertyBlur(applyRuleView, event, property)
@@ -418,20 +418,34 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         return this._editors.find((editor) => editor.element.contains(element)) || null;
     }
 
-    _startEditingAdjacentEditor(editor, delta)
+    // The editors of the declarations, then the preludes of the @apply rules and the editors of the declarations of their mixins,
+    // in their order. The declarations of a mixin aren't editable when its style sheet isn't.
+    get _editableFields()
     {
-        // The declarations of a mixin aren't editable when its style sheet isn't.
-        let editors = this._editors.filter((otherEditor) => otherEditor === editor || otherEditor.style.editable);
-        let adjacentEditor = editors[editors.indexOf(editor) + delta];
-        if (!adjacentEditor) {
+        let fields = [this._propertiesEditor, ...this._applyRuleViews.flatMap((applyRuleView) => applyRuleView.fields)];
+        return fields.filter((field) => !(field instanceof WI.SpreadsheetCSSStyleDeclarationEditor) || field === this._propertiesEditor || field.style.editable);
+    }
+
+    _startEditingAdjacentField(field, delta)
+    {
+        let fields = this._editableFields;
+        let adjacentField = fields[fields.indexOf(field) + delta];
+        if (!adjacentField) {
             this._delegate?.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule?.(this, delta);
             return;
         }
 
-        if (delta > 0)
-            adjacentEditor.startEditingFirstProperty();
+        this._startEditingField(adjacentField, delta);
+    }
+
+    _startEditingField(field, delta)
+    {
+        if (field instanceof WI.SpreadsheetRuleHeaderField)
+            field.startEditing();
+        else if (delta > 0)
+            field.startEditingFirstProperty();
         else
-            adjacentEditor.startEditingLastProperty();
+            field.startEditingLastProperty();
     }
 
     _extendMouseSelection(editor, property)
@@ -451,7 +465,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (this._applyRuleViews.length === applyRules.length && this._applyRuleViews.every((applyRuleView, i) => applyRuleView.applyRule === applyRules[i]))
             return;
 
-        let selectedApplyRuleId = this._applyRuleViews.find((applyRuleView) => applyRuleView.selected)?.applyRule.stringId;
+        let selectedIndex = this._applyRuleViews.findIndex((applyRuleView) => applyRuleView.selected);
 
         for (let applyRuleView of this._applyRuleViews)
             this.removeSubview(applyRuleView);
@@ -463,7 +477,8 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         let blocks = [];
         let isSameGrouping = (a, b) => a.id && b.id ? Object.shallowEqual(a.id, b.id) : a.type === b.type && a.text === b.text;
 
-        this._applyRuleViews = applyRules.map((applyRule) => {
+        // The @apply rules of a rule are keyed by their position in it, which disabling an @apply rule doesn't change.
+        this._applyRuleViews = applyRules.map((applyRule, index) => {
             // The groupings are innermost first.
             let groupings = applyRule.groupings.toReversed();
             let depth = 0;
@@ -473,7 +488,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             for (let grouping of groupings.slice(depth))
                 blocks.push({grouping, contentsElement: this._createApplyRulesBlock(blocks.at(-1)?.contentsElement || this._applyRulesElement, grouping.headerText)});
 
-            let applyRuleView = new WI.SpreadsheetApplyRule(this, applyRule, {expandedKeys: this._expandedApplyRuleKeys, propertyVisibilityMode: this._propertyVisibilityMode});
+            let applyRuleView = new WI.SpreadsheetApplyRule(this, applyRule, {key: String(index), expandedKeys: this._expandedApplyRuleKeys, propertyVisibilityMode: this._propertyVisibilityMode});
             (blocks.at(-1)?.contentsElement || this._applyRulesElement).append(applyRuleView.element);
             this.addSubview(applyRuleView);
 
@@ -482,7 +497,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             return applyRuleView;
         });
 
-        let selectedApplyRuleView = selectedApplyRuleId && this._applyRuleViews.find((applyRuleView) => applyRuleView.applyRule.stringId === selectedApplyRuleId);
+        let selectedApplyRuleView = this._applyRuleViews[selectedIndex];
         if (selectedApplyRuleView)
             selectedApplyRuleView.selected = true;
     }
@@ -737,7 +752,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         // The declarations of the mixins of the @apply rules have their own editors.
         let editors = this._editors;
-        this._wasEditing = editors.some((editor) => editor.editing) || document.activeElement === this._selectorElement;
+        this._wasEditing = editors.some((editor) => editor.editing) || document.activeElement === this._selectorElement || this._applyRuleViews.some((applyRuleView) => applyRuleView.editingPrelude);
 
         let propertyElement = event.target.closest(".property");
         let editor = propertyElement && this._editorForElement(propertyElement);

@@ -25,9 +25,10 @@
 
 WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 {
-    constructor(delegate, applyRule, {parentKey, expandedKeys, propertyVisibilityMode} = {})
+    constructor(delegate, applyRule, {key, isInMixinBody, expandedKeys, propertyVisibilityMode} = {})
     {
         console.assert(applyRule instanceof WI.CSSApplyRule, applyRule);
+        console.assert(typeof key === "string", key);
 
         super();
 
@@ -35,9 +36,9 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._applyRule = applyRule;
         this._selected = false;
 
-        // The same @apply rule can be in the mixin bodies of several mixin applications.
-        this._key = parentKey ? `${parentKey}/${applyRule.stringId}` : applyRule.stringId;
-        this._isInMixinBody = !!parentKey;
+        // The key of the expanded state, which stays the same when the styles are refreshed.
+        this._key = key;
+        this._isInMixinBody = isInMixinBody || false;
         this._expandedKeys = expandedKeys || new Set;
         this._propertyVisibilityMode = propertyVisibilityMode || null;
 
@@ -61,6 +62,8 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._contentElement = null;
         this._keywordElement = null;
         this._preludeElement = null;
+        this._preludeTextField = null;
+        this._settingText = false;
 
         this._mixinBodyElement = null;
         this._mixinBodyHeaderElements = [];
@@ -111,15 +114,29 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._disclosureButton?.setAttribute("aria-expanded", this.expanded);
     }
 
+    get editingPrelude()
+    {
+        return !!this._preludeTextField?.editing || this._nestedApplyRuleViews.some((applyRuleView) => applyRuleView.editingPrelude);
+    }
+
     get hasLockedStyle()
     {
-        return this._editors.some((editor) => editor.style.locked) || this._nestedApplyRuleViews.some((applyRuleView) => applyRuleView.hasLockedStyle);
+        return !!this._preludeTextField?.editing || this._editors.some((editor) => editor.style.locked) || this._nestedApplyRuleViews.some((applyRuleView) => applyRuleView.hasLockedStyle);
     }
 
     // The editors of the mixin body, including the ones of the @apply rules of the mixin body, in their order.
     get editors()
     {
         return this._mixinBodyViews.flatMap((view) => view instanceof WI.SpreadsheetApplyRule ? view.editors : [view]);
+    }
+
+    // The editable prelude, then the editors of the mixin body and the editable preludes of its @apply rules, in their order.
+    get fields()
+    {
+        let fields = this._preludeTextField ? [this._preludeTextField] : [];
+        for (let view of this._mixinBodyViews)
+            fields.pushAll(view instanceof WI.SpreadsheetApplyRule ? view.fields : [view]);
+        return fields;
     }
 
     set propertyVisibilityMode(propertyVisibilityMode)
@@ -201,11 +218,39 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         return matchesSummary || matchesMixinBody;
     }
 
+    // SpreadsheetRuleHeaderField delegate
+
+    spreadsheetRuleHeaderFieldDidCommit(textField, changed)
+    {
+        let text = this._preludeElement.textContent.trim();
+        if (!changed || !text) {
+            this.spreadsheetRuleHeaderFieldDidDiscard(textField);
+            return;
+        }
+
+        // The @apply rule is rendered again when the edit is done, even if it fails.
+        this._settingText = true;
+        this._applyRule.setText(text).catch(() => {}).finally(() => {
+            this._settingText = false;
+            this.needsLayout();
+        });
+    }
+
+    spreadsheetRuleHeaderFieldWillNavigate(textField, direction)
+    {
+        this._delegate?.spreadsheetApplyRuleStartEditingAdjacentRule?.(this, textField, direction === "forward" ? 1 : -1);
+    }
+
+    spreadsheetRuleHeaderFieldDidDiscard(textField)
+    {
+        this._preludeElement.textContent = this._applyRule.text;
+    }
+
     // SpreadsheetCSSStyleDeclarationEditor delegate
 
     spreadsheetCSSStyleDeclarationEditorStartEditingRuleSelector()
     {
-        // The selectors of the rules of a mixin aren't editable where the mixin is applied, so this goes to the editor before.
+        // The selectors of the rules of a mixin aren't editable where the mixin is applied, so this goes to the field before.
         let editor = this._editors.find((editor) => editor.element.contains(document.activeElement)) || this._editors[0];
         this._delegate?.spreadsheetApplyRuleStartEditingAdjacentRule?.(this, editor, -1);
     }
@@ -267,6 +312,10 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
     {
         super.layout();
 
+        // The prelude is rendered again once its edit is done.
+        if (this._preludeTextField?.editing)
+            return;
+
         this._summaryElement.removeChildren();
         this._render();
 
@@ -292,8 +341,29 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._summaryElement.classList.toggle("has-warning", !!title);
         this._summaryElement.title = title;
 
+        // Like a disabled declaration, a disabled @apply rule is commented out in its style sheet.
+        let disabled = this._applyRule.disabled;
+        this._summaryElement.classList.toggle("disabled", disabled);
+
+        if (this._applyRule.editable) {
+            let checkboxElement = this._summaryElement.appendChild(document.createElement("input"));
+            checkboxElement.classList.add("property-toggle");
+            checkboxElement.type = "checkbox";
+            checkboxElement.checked = !disabled;
+            checkboxElement.tabIndex = -1;
+            checkboxElement.addEventListener("mousedown", (event) => {
+                event.stopPropagation();
+            });
+            checkboxElement.addEventListener("click", (event) => {
+                event.stopPropagation();
+                this._applyRule.setDisabled(!checkboxElement.checked).catch(() => {
+                    this.needsLayout();
+                });
+            });
+        }
+
         // An @apply rule in a condition that isn't true, or whose mixin adds no rule matching the node, doesn't apply.
-        this._summaryElement.classList.toggle("no-matching-rules", !this._applyRule.hasMatchingRules);
+        this._summaryElement.classList.toggle("no-matching-rules", !disabled && !this._applyRule.hasMatchingRules);
 
         this._contentElement = this._summaryElement.appendChild(document.createElement("span"));
         this._contentElement.className = "content";
@@ -311,26 +381,33 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
             this.expanded = !this.expanded;
         });
 
-        // The groupings of the @apply rule are blocks around it.
+        // The blocks of the groupings of the @apply rule are around it, so only the @apply rule is commented out.
+        let commentedOutElements = [];
+        if (disabled)
+            commentedOutElements.push(this._contentElement.appendChild(this._createPunctuationElement("/* ")));
+
         this._keywordElement = this._contentElement.appendChild(document.createElement("span"));
         this._keywordElement.className = "at-keyword";
         this._keywordElement.textContent = "@apply";
+        commentedOutElements.push(this._keywordElement);
 
         this._contentElement.append(" ");
 
         this._preludeElement = this._contentElement.appendChild(document.createElement("span"));
         this._preludeElement.className = "prelude";
         this._preludeElement.textContent = this._applyRule.text;
+        commentedOutElements.push(this._preludeElement);
 
         if (this._applyRule.sourceCodeLocation) {
             this._preludeElement.classList.add("has-source-code-location");
 
-            // Like for the declarations, Command-click shows where the @apply rule is.
+            // Like for the declarations, Command-click shows where the @apply rule is, instead of editing it.
             this._preludeElement.addEventListener("mousedown", (event) => {
-                if (event.button !== 0 || !WI.modifierKeys.metaKey)
+                if (event.button !== 0 || !WI.modifierKeys.metaKey || this._preludeTextField?.editing)
                     return;
 
-                event.stop();
+                event.preventDefault();
+                event.stopImmediatePropagation();
                 WI.showSourceCodeLocation(this._applyRule.sourceCodeLocation, {
                     ignoreNetworkTab: true,
                     ignoreSearchTab: true,
@@ -341,19 +418,41 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 
         // An @apply rule of a mixin body only has its prelude, and its contents block is in its expanded mixin body.
         if (this._applyRule.contentsBlock) {
-            this._contentElement.appendChild(this._createPunctuationElement(" { "));
+            commentedOutElements.push(this._contentElement.appendChild(this._createPunctuationElement(" { ")));
             for (let declaration of this._applyRule.contentsBlock) {
                 let declarationElement = this._contentElement.appendChild(document.createElement("span"));
                 declarationElement.className = "contents-block-declaration";
                 declarationElement.textContent = declaration;
+                commentedOutElements.push(declarationElement);
                 this._contentElement.append(" ");
             }
-            this._contentElement.appendChild(this._createPunctuationElement("}"));
+            commentedOutElements.push(this._contentElement.appendChild(this._createPunctuationElement("}")));
         } else if (!this._isInMixinBody)
-            this._contentElement.appendChild(this._createPunctuationElement(";"));
+            commentedOutElements.push(this._contentElement.appendChild(this._createPunctuationElement(";")));
+
+        if (disabled) {
+            commentedOutElements.push(this._contentElement.appendChild(this._createPunctuationElement(" */")));
+            for (let element of commentedOutElements)
+                element.classList.add("commented-out");
+        }
 
         let warningElement = this._summaryElement.appendChild(document.createElement("span"));
         warningElement.className = "warning";
+
+        this._preludeTextField = null;
+        if (this._applyRule.textEditable) {
+            this._preludeElement.tabIndex = 0;
+            this._preludeTextField = new WI.SpreadsheetRuleHeaderField(this, this._preludeElement);
+            this._preludeTextField.addEventListener(WI.SpreadsheetRuleHeaderField.Event.StartedEditing, (event) => {
+                this._delegate?.spreadsheetApplyRuleStyleLockedChanged?.(this, true);
+            });
+            this._preludeTextField.addEventListener(WI.SpreadsheetRuleHeaderField.Event.StoppedEditing, (event) => {
+                // The @apply rule can have changed while its prelude was edited.
+                if (!this._settingText)
+                    this.needsLayout();
+                this._delegate?.spreadsheetApplyRuleStyleLockedChanged?.(this, false);
+            });
+        }
     }
 
     _updateMixinBody()
@@ -486,7 +585,10 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
     _renderMixinBodyItem(parentElement, item)
     {
         if (item.applyRule) {
-            let applyRuleView = new WI.SpreadsheetApplyRule(this._delegate, item.applyRule, {parentKey: this._key, expandedKeys: this._expandedKeys, propertyVisibilityMode: this._propertyVisibilityMode});
+            // An @apply rule of a mixin body is keyed by its position in the mixin, which disabling an @apply rule doesn't change.
+            let mixinId = this._applyRule.mixin.id;
+            let key = `${this._key}/${item.applyRule.id && mixinId ? item.applyRule.id.ordinal - mixinId.ordinal : item.applyRule.text}`;
+            let applyRuleView = new WI.SpreadsheetApplyRule(this._delegate, item.applyRule, {key, isInMixinBody: true, expandedKeys: this._expandedKeys, propertyVisibilityMode: this._propertyVisibilityMode});
             parentElement.append(applyRuleView.element);
             this.addSubview(applyRuleView);
             this._nestedApplyRuleViews.push(applyRuleView);
@@ -537,7 +639,8 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 
     _handleSummaryMouseDown(event)
     {
-        if (event.button !== 0 || WI.modifierKeys.metaKey)
+        // A click in the prelude while it is edited moves the caret.
+        if (event.button !== 0 || WI.modifierKeys.metaKey || this._preludeTextField?.editing)
             return;
 
         this.selected = true;
