@@ -55,6 +55,8 @@ struct MatchedStyleRule {
     std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOrigin { };
     // The declarations with the hidden names of the private properties, for the rules that have some.
     RefPtr<const StyleProperties> propertiesWithHiddenNames { };
+    // The scope of the rule, where the tree-scoped references of its declarations resolve.
+    ScopeOrdinal styleScopeOrdinal { ScopeOrdinal::Element };
 };
 
 class ElementRuleCollector {

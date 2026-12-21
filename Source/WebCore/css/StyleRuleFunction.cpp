@@ -107,4 +107,17 @@ void serializeFunctionParameters(StringBuilder& builder, const Vector<StyleRuleF
     }
 }
 
+void serializeFunctionPrelude(StringBuilder& builder, const StyleRuleFunction& function)
+{
+    serializeIdentifier(builder, function.name());
+    builder.append('(');
+    serializeFunctionParameters(builder, function.parameters());
+    builder.append(')');
+
+    if (auto& returnType = function.returnType(); !returnType.isUniversal()) {
+        builder.append(" returns "_s);
+        serializeCustomPropertySyntaxAsCSSType(builder, returnType);
+    }
+}
+
 }

@@ -63,6 +63,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
         case WI.CSSGrouping.Type.ApplyRule:
         case WI.CSSGrouping.Type.ContentsRule:
         case WI.CSSGrouping.Type.PrivateRule:
+        case WI.CSSGrouping.Type.FunctionRule:
             return false;
         }
 
@@ -164,6 +165,9 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         case WI.CSSGrouping.Type.PrivateRule:
             return "@private";
+
+        case WI.CSSGrouping.Type.FunctionRule:
+            return "@function";
         }
 
         console.assert(this._type === WI.CSSGrouping.Type.StyleRule, this._type);
@@ -196,6 +200,7 @@ WI.CSSGrouping.Type = {
     ApplyRule: "apply-rule",
     ContentsRule: "contents-rule",
     PrivateRule: "private-rule",
+    FunctionRule: "function-rule",
 };
 
 WI.CSSGrouping.Event = {

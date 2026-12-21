@@ -280,6 +280,11 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._delegate?.spreadsheetApplyRuleSetAllPropertyVisibilityMode?.(this, propertyVisibilityMode);
     }
 
+    spreadsheetCSSStyleDeclarationEditorShowFunction(editor, name)
+    {
+        this._delegate?.spreadsheetApplyRuleShowFunction?.(this, name);
+    }
+
     spreadsheetCSSStyleDeclarationEditorStyleLockedChanged(editor, locked)
     {
         // The mixin body isn't rendered again while one of its declarations is edited.

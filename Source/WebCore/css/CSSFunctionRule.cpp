@@ -63,16 +63,7 @@ String CSSFunctionRule::cssText() const
 {
     StringBuilder builder;
     builder.append("@function "_s);
-    serializeIdentifier(builder, name());
-    builder.append('(');
-    serializeFunctionParameters(builder, styleRuleFunction().parameters());
-    builder.append(')');
-
-    if (auto& returnType = styleRuleFunction().returnType(); !returnType.isUniversal()) {
-        builder.append(" returns "_s);
-        serializeCustomPropertySyntaxAsCSSType(builder, returnType);
-    }
-
+    serializeFunctionPrelude(builder, protect(styleRuleFunction()));
     builder.append(" { "_s);
 
     for (unsigned index = 0; index < length(); ++index) {

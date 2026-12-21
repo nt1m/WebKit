@@ -81,6 +81,7 @@ private:
 
 Vector<FunctionParameter> functionParametersForBindings(const Vector<StyleRuleFunction::Parameter>&);
 void serializeFunctionParameters(StringBuilder&, const Vector<StyleRuleFunction::Parameter>&);
+void serializeFunctionPrelude(StringBuilder&, const StyleRuleFunction&);
 
 }
 

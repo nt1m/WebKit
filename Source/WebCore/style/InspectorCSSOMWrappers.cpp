@@ -34,6 +34,7 @@
 #include "CSSContainerRule.h"
 #include "CSSContentsBlockRule.h"
 #include "CSSContentsStatementRule.h"
+#include "CSSFunctionRule.h"
 #include "CSSImportRule.h"
 #include "CSSKeyframesRule.h"
 #include "CSSLayerBlockRule.h"
@@ -52,6 +53,7 @@
 #include "ExtensionStyleSheets.h"
 #include "RuleSet.h"
 #include "StyleRule.h"
+#include "StyleRuleFunction.h"
 #include "StyleRuleMixin.h"
 #include "StyleScope.h"
 #include "StyleSheetContents.h"
@@ -115,6 +117,9 @@ void InspectorCSSOMWrappers::collect(ListType* listType)
         }
         case StyleRuleType::Keyframes:
             m_keyframesRuleToCSSOMWrapperMap.add(uncheckedDowncast<CSSKeyframesRule>(*cssRule).keyframesRule(), uncheckedDowncast<CSSKeyframesRule>(*cssRule));
+            break;
+        case StyleRuleType::Function:
+            m_functionRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSFunctionRule>(*cssRule).styleRuleFunction(), uncheckedDowncast<CSSFunctionRule>(*cssRule));
             break;
         case StyleRuleType::Mixin:
             m_mixinRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSMixinRule>(*cssRule).styleRuleMixin(), uncheckedDowncast<CSSMixinRule>(*cssRule));
@@ -217,6 +222,11 @@ CSSKeyframesRule* InspectorCSSOMWrappers::getWrapperForKeyframesRuleInSheets(con
 CSSMixinRule* InspectorCSSOMWrappers::getWrapperForMixinRuleInSheets(const StyleRuleMixin* rule)
 {
     return m_mixinRuleToCSSOMWrapperMap.get(rule);
+}
+
+CSSFunctionRule* InspectorCSSOMWrappers::getWrapperForFunctionRuleInSheets(const StyleRuleFunction* rule)
+{
+    return m_functionRuleToCSSOMWrapperMap.get(rule);
 }
 
 auto InspectorCSSOMWrappers::getWrappersForAppliedMixinRuleInSheets(const AppliedMixinRuleOrigin& origin) -> AppliedMixinRuleWrappers

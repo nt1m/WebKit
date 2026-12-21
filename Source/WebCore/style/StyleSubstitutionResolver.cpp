@@ -489,9 +489,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
 
     CheckedPtr element = m_styleBuilder.state().element();
     auto resolved = resolveTreeScopedReference(*element, scopedFunctionName, [](const Scope& scope, const ScopedName& scopedName) -> std::optional<std::pair<CheckedRef<const CustomFunction>, ScopeOrdinal>> {
-        RefPtr resolver = scope.resolverIfExists();
-        CheckedPtr registry = resolver ? resolver->customFunctionRegistry() : nullptr;
-        CheckedPtr function = registry ? registry->functionForName(scopedName.name) : nullptr;
+        CheckedPtr function = customFunctionForName(scope, scopedName.name);
         if (!function)
             return { };
         return std::pair { function.releaseNonNull(), scopedName.scopeOrdinal };
@@ -502,7 +500,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
 
     auto& [customFunction, foundScopeOrdinal] = *resolved;
 
-    auto& parameters = customFunction->parameters;
+    auto& parameters = customFunction->parameters();
 
     // Arguments are substituted before the context is guarded, so an argument that calls the same
     // function is not a cycle. https://drafts.csswg.org/css-mixins/#replace-a-dashed-function
@@ -540,10 +538,10 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
         return false;
 
     // "If custom function has a return type, create a custom property registration with the name 'result'."
-    if (!customFunction->returnType.isUniversal()) {
+    if (!customFunction->returnType().isUniversal()) {
         registrations.add({
             .name = "result"_s,
-            .syntax = customFunction->returnType,
+            .syntax = customFunction->returnType(),
             .inherits = false,
         });
     }
@@ -648,7 +646,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
             // CSS-wide keywords are left unresolved on result: the function evaluates to the keyword
             // itself (e.g. result: inherit makes the dashed-function evaluate to the inherit keyword).
             // A declared (typed) return type cannot be a CSS-wide keyword, so it is invalid then.
-            if (!customFunction->returnType.isUniversal())
+            if (!customFunction->returnType().isUniversal())
                 return false;
             tokens.append(CSSParserToken { IdentToken, nameLiteral(toValueID(keyword)) });
             return true;

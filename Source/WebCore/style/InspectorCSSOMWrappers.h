@@ -29,6 +29,7 @@
 
 namespace WebCore {
 
+class CSSFunctionRule;
 class CSSKeyframesRule;
 class CSSMixinRule;
 class CSSNestedDeclarations;
@@ -38,6 +39,7 @@ class CSSStyleSheet;
 class ExtensionStyleSheets;
 class StyleRule;
 class StyleRuleBase;
+class StyleRuleFunction;
 class StyleRuleKeyframes;
 class StyleRuleMixin;
 class StyleSheetContents;
@@ -58,6 +60,7 @@ public:
     CSSNestedDeclarations* getWrapperForNestedDeclarationsRuleInSheets(const StyleRule*);
     CSSKeyframesRule* getWrapperForKeyframesRuleInSheets(const StyleRuleKeyframes*);
     CSSMixinRule* getWrapperForMixinRuleInSheets(const StyleRuleMixin*);
+    CSSFunctionRule* getWrapperForFunctionRuleInSheets(const StyleRuleFunction*);
     // The wrappers of the rule that a mixin application copies, and of the @apply and @contents rules it replaces, or of none of
     // these if one of them has no wrapper.
     struct AppliedMixinRuleWrappers {
@@ -81,6 +84,7 @@ private:
     HashMap<Ref<const StyleRule>, Ref<CSSNestedDeclarations>> m_nestedDeclarationsRuleToCSSOMWrapperMap;
     HashMap<Ref<const StyleRuleKeyframes>, Ref<CSSKeyframesRule>> m_keyframesRuleToCSSOMWrapperMap;
     HashMap<const StyleRuleMixin*, Ref<CSSMixinRule>> m_mixinRuleToCSSOMWrapperMap;
+    HashMap<const StyleRuleFunction*, Ref<CSSFunctionRule>> m_functionRuleToCSSOMWrapperMap;
     HashMap<const StyleRuleBase*, Ref<CSSRule>> m_applyOrContentsRuleToCSSOMWrapperMap;
     HashSet<Ref<CSSStyleSheet>> m_styleSheetCSSOMWrapperSet;
 };
