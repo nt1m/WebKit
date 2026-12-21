@@ -50,6 +50,7 @@ struct MatchedRule {
 struct MatchedStyleRule {
     Ref<const StyleRule> rule;
     unsigned selectorListIndex { 0 };
+    std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOrigin { };
 };
 
 class ElementRuleCollector {
@@ -58,6 +59,7 @@ public:
     ElementRuleCollector(const Element&, Ref<const RuleSet>&& authorStyle, SelectorMatchingState*, SelectorChecker::Mode = SelectorChecker::Mode::ResolvingStyle);
 
     void setIncludeEmptyRules(bool value) { m_shouldIncludeEmptyRules = value; }
+    void setCollectMixinApplications(bool);
 
     void matchAllRules(bool matchAuthorAndUserStyles, bool includeSMILProperties);
     void matchUARules();
@@ -125,6 +127,7 @@ private:
     void transferMatchedRules(DeclarationOrigin, std::optional<ScopeOrdinal> forScope = { });
 
     void addMatchedRule(const RuleData&, unsigned specificity, unsigned scopingRootDistance, const RuleSet&, const MatchRequest&);
+    NEVER_INLINE void addMixinApplications(const RuleData&, const RuleSet&);
     void addMatchedProperties(MatchedProperties&&, DeclarationOrigin);
 
     const Element& element() const LIFETIME_BOUND { return m_element.get(); }
@@ -138,6 +141,7 @@ private:
     SelectorMatchingState* m_selectorMatchingState;
 
     bool m_shouldIncludeEmptyRules { false };
+    bool m_shouldCollectMixinApplications { false };
     bool m_isPrintStyle { false };
     std::optional<PseudoElementRequest> m_pseudoElementRequest { };
     const SelectorChecker::Mode m_mode { SelectorChecker::Mode::ResolvingStyle };
@@ -145,6 +149,7 @@ private:
     Vector<MatchedRule, 64> m_matchedRules;
     // The declarations with hidden names that the RuleSets have for some of the matched rules.
     HashMap<const RuleData*, Ref<const StyleProperties>> m_propertiesWithHiddenNames;
+    HashMap<const RuleData*, AppliedMixinRuleOrigin> m_appliedMixinRuleOrigins;
     size_t m_matchedRuleTransferIndex { 0 };
 
     // Output.

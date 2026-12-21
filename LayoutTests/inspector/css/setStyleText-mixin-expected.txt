@@ -1,0 +1,119 @@
+
+== Running test suite: CSS.setStyleText.Mixin
+-- Running test case: CSS.setStyleText.Mixin.Declarations
+Editing "color: rgb(1, 1, 1)" of #fallback in ["mixin-rule","apply-rule","style-rule"]...
+Editing "color: rgb(2, 2, 2)" of #fallback > .child in ["mixin-rule","apply-rule","style-rule"]...
+Editing "color: rgb(3, 3, 3)" of #fallback in ["contents-rule","mixin-rule","apply-rule","style-rule"]...
+Editing "color: rgb(4, 4, 4)" of #fallback in ["mixin-rule","apply-rule","mixin-rule","apply-rule","style-rule"]...
+Editing "color: rgb(5, 5, 5)" of #contents in ["contents-rule","mixin-rule","apply-rule","style-rule"]...
+Editing "color: rgb(6, 6, 6)" of #after-mixins in []...
+Editing "color: rgb(7, 7, 7)" of #after-applications in []...
+PASS: #fallback should have the edited color.
+PASS: #fallback > .child should have the edited color.
+PASS: #contents should have the edited color.
+PASS: #after-mixins should have the edited color.
+PASS: #after-applications should have the edited color.
+
+
+    @mixin --mixin(--size: 8px) {
+        color: rgb(10, 10, 10);
+        @apply --inner;
+        & > .child {color: rgb(20, 20, 20);}
+        @contents {
+            color: rgb(30, 30, 30);
+        }
+    }
+
+    @mixin --inner {
+        color: rgb(40, 40, 40);
+    }
+
+    @mixin --commented-out {
+        /* color: red; */
+    }
+
+    @mixin --invalid {
+        colr: red;
+    }
+
+    @mixin --keyframes {
+        @keyframes in-mixin { }
+    }
+
+    @mixin --after-nested-rule {
+        & .other { }
+        /* color: red; */
+    }
+
+    @mixin --toggled-in-media {
+        @media (min-width: 0px) {
+            color: rgb(8, 8, 8);
+        }
+    }
+
+    #after-mixins {color: rgb(60, 60, 60);}
+
+
+    #fallback {
+        @apply --mixin(16px);
+    }
+
+    #contents {
+        @apply --mixin {
+            color: rgb(50, 50, 50);
+        }
+    }
+
+    #empty-contents {
+        @apply --mixin {
+            /* color: red; */
+        }
+    }
+
+    #toggled-in-media {
+        @apply --toggled-in-media;
+    }
+
+    #toggled-in-contents {
+        @apply --mixin {
+            color: rgb(9, 9, 9);
+        }
+    }
+
+    #after-applications {color: rgb(70, 70, 70);}
+
+
+-- Running test case: CSS.setStyleText.Mixin.Toggled
+Commenting out "color: rgb(8, 8, 8)" of #toggled-in-media in ["media-rule","mixin-rule","apply-rule","style-rule"]...
+Commenting out "color: rgb(9, 9, 9)" of #toggled-in-contents in ["contents-rule","mixin-rule","apply-rule","style-rule"]...
+PASS: #after-applications should have the edited color.
+
+    #fallback {
+        @apply --mixin(16px);
+    }
+
+    #contents {
+        @apply --mixin {
+            color: rgb(50, 50, 50);
+        }
+    }
+
+    #empty-contents {
+        @apply --mixin {
+            /* color: red; */
+        }
+    }
+
+    #toggled-in-media {
+        @apply --toggled-in-media;
+    }
+
+    #toggled-in-contents {
+        @apply --mixin {
+            /* color: rgb(9, 9, 9); */
+        }
+    }
+
+    #after-applications {color: rgb(77, 77, 77);}
+
+

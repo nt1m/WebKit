@@ -192,6 +192,7 @@ public:
         Listener() = default;
         virtual ~Listener() = default;
         virtual void styleSheetChanged(InspectorStyleSheet*) = 0;
+        virtual InspectorStyleSheet& bindStyleSheet(CSSStyleSheet*) = 0;
     };
 
     using StyleDeclarationOrCSSRule = Variant<CSSStyleDeclaration*, CSSRule*>;
@@ -217,6 +218,7 @@ public:
     Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle(CSSStyleDeclaration*);
     RefPtr<Inspector::Protocol::CSS::Grouping> buildObjectForGrouping(CSSRule*);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupings(CSSRule&);
+    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForAppliedMixinRule(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules);
 
     virtual ExceptionOr<void> setRuleStyleText(const InspectorCSSId&, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText);
 
@@ -245,6 +247,8 @@ protected:
     virtual Vector<size_t> lineEndings() const;
 
 private:
+    void appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>&, CSSRule&, const CSSRule* outerAncestor);
+    RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupingsInMixinApplications(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules);
     friend class InspectorStyle;
 
     static void collectFlatRules(RefPtr<CSSRuleList>&&, Vector<RefPtr<CSSRule>>* result);

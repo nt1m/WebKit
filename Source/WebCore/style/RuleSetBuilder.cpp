@@ -444,11 +444,7 @@ void RuleSetBuilder::addPrivateRule(StyleRulePrivate& rule)
     if (!rule.properties().isEmpty()) {
         if (isInMixinApplication) {
             // Each application of a mixin resolves the selectors against the rule applying it.
-            auto selectorList = selectorListForNestedDeclarations();
-            if (canAddCopyForMixinApplication(selectorList)) {
-                Ref appliedRule = rule.copyWithSelectorList(WTF::move(selectorList));
-                addStyleRuleWithHiddenNames(appliedRule);
-            }
+            addCopyForMixinApplication(rule, selectorListForNestedDeclarations());
         } else {
             // Like a nested declarations rule.
             if (rule.selectorList().isEmpty())
@@ -692,12 +688,20 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
     auto privateScopeOfApplyRule = m_currentPrivateScope;
     m_mixinApplicationStack.append({ *mixin, applyRule, privateScopeOfApplyRule });
     {
+        SetForScope currentMixinSubstitution { m_currentMixinSubstitutionIdentifier, addMixinSubstitution(applyRule) };
         // The mixin body has its own private properties, and sees the ones of the rule applying it.
         PrivateScopeForRules privateScope { *this, mixin->childRules(), mixin.get() };
         addMixinParameters(*mixin, applyRule, privateScopeOfApplyRule);
         addChildRules(mixin->childRules());
     }
     m_mixinApplicationStack.removeLast();
+}
+
+// Records the @apply or @contents rule that the rules added next replace, for Web Inspector.
+RuleSet::MixinSubstitutionIdentifier RuleSetBuilder::addMixinSubstitution(const StyleRuleBase& replacedRule)
+{
+    m_ruleSet->m_mixinSubstitutions.append({ replacedRule, m_currentMixinSubstitutionIdentifier });
+    return m_ruleSet->m_mixinSubstitutions.size();
 }
 
 // "For every mixin parameter, a custom property is added to the top level of the mixin result, with a hygienic name and a
@@ -861,20 +865,18 @@ void RuleSetBuilder::addMixinContents(const StyleRuleContents& contentsRule)
     // Unlike the fallback block, the contents block is in the private scope of the rule applying the mixin.
     // https://github.com/w3c/csswg-drafts/issues/12631
     SetForScope privateScope { m_currentPrivateScope, application.privateScopeOfApplyRule };
+    if (applyRule->childRules().isEmpty())
+        return;
+    SetForScope currentMixinSubstitution { m_currentMixinSubstitutionIdentifier, addMixinSubstitution(contentsRule) };
     addChildRules(applyRule->childRules());
 }
 
 // Each application of a mixin resolves the selectors of the mixin body against the rule applying the mixin, so it adds rules
 // with their own selectors, which share the declarations of the mixin body.
-// FIXME: Web Inspector doesn't show these rules, which have no CSSOM wrappers.
 void RuleSetBuilder::addAppliedMixinRule(const StyleRule& rule)
 {
     if (rule.isNestedDeclarationsRule()) {
-        auto selectorList = selectorListForNestedDeclarations();
-        if (!canAddCopyForMixinApplication(selectorList))
-            return;
-        Ref appliedRule = rule.copyWithSelectorList(WTF::move(selectorList));
-        addStyleRuleWithHiddenNames(appliedRule);
+        addCopyForMixinApplication(rule, selectorListForNestedDeclarations());
         return;
     }
 
@@ -884,12 +886,22 @@ void RuleSetBuilder::addAppliedMixinRule(const StyleRule& rule)
 
     auto& styleRule = uncheckedDowncast<StyleRuleWithNesting>(rule);
     PrivateScopeForRules privateScope { *this, styleRule.nestedRules() };
-    auto selectorList = resolvedSelectorListWithNesting(styleRule);
+    if (RefPtr appliedRule = addCopyForMixinApplication(styleRule, resolvedSelectorListWithNesting(styleRule)))
+        addNestedRules(appliedRule->selectorList(), styleRule.nestedRules());
+}
+
+// Web Inspector shows the copy as the rule it copies.
+RefPtr<const StyleRule> RuleSetBuilder::addCopyForMixinApplication(const StyleRule& rule, CSSSelectorList&& selectorList)
+{
+    ASSERT(m_currentMixinSubstitutionIdentifier);
     if (!canAddCopyForMixinApplication(selectorList))
-        return;
-    Ref appliedRule = styleRule.copyWithSelectorList(WTF::move(selectorList));
-    addStyleRuleWithHiddenNames(appliedRule);
-    addNestedRules(appliedRule->selectorList(), styleRule.nestedRules());
+        return nullptr;
+    Ref copy = rule.copyWithSelectorList(WTF::move(selectorList));
+    auto firstRulePosition = m_ruleSet->ruleCount();
+    addStyleRuleWithHiddenNames(copy);
+    if (m_ruleSet->ruleCount() > firstRulePosition)
+        m_ruleSet->m_appliedMixinRules.append({ firstRulePosition, m_currentMixinSubstitutionIdentifier, copy, rule });
+    return copy;
 }
 
 // What mixin applications add is limited, since a few mixins applying each other several times can add an exponential number of

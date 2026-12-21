@@ -50,4 +50,9 @@ String CSSContentsBlockRule::cssText() const
     return builder.toString();
 }
 
+const StyleRuleContents& CSSContentsBlockRule::styleRuleContents() const
+{
+    return downcast<StyleRuleContents>(groupRule());
+}
+
 } // namespace WebCore

@@ -25,7 +25,7 @@
 
 WI.CSSGrouping = class CSSGrouping extends WI.Object
 {
-    constructor(nodeStyles, type, {ownerStyleSheet, id, text, sourceCodeLocation} = {})
+    constructor(nodeStyles, type, {ownerStyleSheet, id, text, sourceCodeLocation, isReplaced} = {})
     {
         super();
         
@@ -41,6 +41,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
         this._id = id || null;
         this._text = text || null;
         this._sourceCodeLocation = sourceCodeLocation || null;
+        this._isReplaced = isReplaced || false;
     }
 
     // Public
@@ -49,6 +50,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
     get id() { return this._id; }
     get type() { return this._type; }
     get sourceCodeLocation() { return this._sourceCodeLocation; }
+    get isReplaced() { return this._isReplaced; }
 
     get editable()
     {
@@ -57,6 +59,9 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         switch (this._type) {
         case WI.CSSGrouping.Type.StartingStyleRule:
+        case WI.CSSGrouping.Type.MixinRule:
+        case WI.CSSGrouping.Type.ApplyRule:
+        case WI.CSSGrouping.Type.ContentsRule:
             return false;
         }
 
@@ -155,6 +160,15 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         case WI.CSSGrouping.Type.StartingStyleRule:
             return "@starting-style";
+
+        case WI.CSSGrouping.Type.MixinRule:
+            return "@mixin";
+
+        case WI.CSSGrouping.Type.ApplyRule:
+            return "@apply";
+
+        case WI.CSSGrouping.Type.ContentsRule:
+            return "@contents";
         }
 
         console.assert(this._type === WI.CSSGrouping.Type.StyleRule, this._type);
@@ -175,6 +189,9 @@ WI.CSSGrouping.Type = {
     StartingStyleRule: "starting-style-rule",
     StyleRule: "style-rule",
     KeyframesRule: "keyframes-rule",
+    MixinRule: "mixin-rule",
+    ApplyRule: "apply-rule",
+    ContentsRule: "contents-rule",
 };
 
 WI.CSSGrouping.Event = {

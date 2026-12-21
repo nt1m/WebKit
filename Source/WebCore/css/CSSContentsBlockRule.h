@@ -37,6 +37,8 @@ public:
 
     String cssText() const final;
 
+    NODELETE const StyleRuleContents& styleRuleContents() const LIFETIME_BOUND;
+
 private:
     CSSContentsBlockRule(StyleRuleContents&, CSSStyleSheet*);
 

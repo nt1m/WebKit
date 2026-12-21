@@ -700,6 +700,8 @@ void RuleSet::shrinkToFit()
     m_containerQueries.shrinkToFit();
     m_containerQueryIdentifierForRulePosition.shrinkToFit();
     m_resolverMutatingRulesInLayers.shrinkToFit();
+    m_mixinSubstitutions.shrinkToFit();
+    m_appliedMixinRules.shrinkToFit();
 }
 
 Vector<Ref<const StyleRuleContainer>> RuleSet::containerQueryRules() const
@@ -737,6 +739,30 @@ const RefPtr<const StyleRulePositionTry> RuleSet::positionTryRuleForName(const A
 RefPtr<const StyleRuleMixin> RuleSet::mixinForName(const AtomString& name) const
 {
     return m_mixins.get(name);
+}
+
+std::optional<AppliedMixinRuleOrigin> RuleSet::appliedMixinRuleOriginFor(const RuleData& ruleData) const
+{
+    // The rule data of a copy come after its first one, but other rules can come between them, like the clones of ::cue rules.
+    auto appliedMixinRules = m_appliedMixinRules.span();
+    auto iterator = std::ranges::upper_bound(appliedMixinRules, ruleData.position(), { }, &AppliedMixinRule::firstRulePosition);
+    if (iterator == appliedMixinRules.begin())
+        return std::nullopt;
+    auto& appliedMixinRule = *std::prev(iterator);
+    if (appliedMixinRule.copy.ptr() != &ruleData.styleRule())
+        return std::nullopt;
+    return AppliedMixinRuleOrigin { appliedMixinRule.rule, mixinSubstitutionChainFor(appliedMixinRule.substitution) };
+}
+
+Vector<Ref<const StyleRuleBase>> RuleSet::mixinSubstitutionChainFor(MixinSubstitutionIdentifier identifier) const
+{
+    Vector<Ref<const StyleRuleBase>> chain;
+    while (identifier) {
+        auto& substitution = m_mixinSubstitutions[identifier - 1];
+        chain.append(substitution.replacedRule);
+        identifier = substitution.parent;
+    }
+    return chain;
 }
 
 #if ENABLE(SPATIAL_PORTAL)

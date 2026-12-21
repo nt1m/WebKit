@@ -1,0 +1,179 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<style>
+    @mixin --mixin(--size: 8px) {
+        color: rgb(1, 1, 1);
+        @apply --inner;
+        & > .child {
+            color: rgb(2, 2, 2);
+        }
+        @contents {
+            color: rgb(3, 3, 3);
+        }
+    }
+
+    @mixin --inner {
+        color: rgb(4, 4, 4);
+    }
+
+    @mixin --commented-out {
+        /* color: red; */
+    }
+
+    @mixin --invalid {
+        colr: red;
+    }
+
+    @mixin --keyframes {
+        @keyframes in-mixin { }
+    }
+
+    @mixin --after-nested-rule {
+        & .other { }
+        /* color: red; */
+    }
+
+    @mixin --toggled-in-media {
+        @media (min-width: 0px) {
+            color: rgb(8, 8, 8);
+        }
+    }
+
+    #after-mixins {
+        color: rgb(6, 6, 6);
+    }
+</style>
+<style>
+    #fallback {
+        @apply --mixin(16px);
+    }
+
+    #contents {
+        @apply --mixin {
+            color: rgb(5, 5, 5);
+        }
+    }
+
+    #empty-contents {
+        @apply --mixin {
+            /* color: red; */
+        }
+    }
+
+    #toggled-in-media {
+        @apply --toggled-in-media;
+    }
+
+    #toggled-in-contents {
+        @apply --mixin {
+            color: rgb(9, 9, 9);
+        }
+    }
+
+    #after-applications {
+        color: rgb(7, 7, 7);
+    }
+</style>
+<script>
+function test() {
+    let suite = ProtocolTest.createAsyncSuite("CSS.setStyleText.Mixin");
+
+    async function authorRulesForSelector(selector) {
+        let {root} = await InspectorProtocol.awaitCommand({method: "DOM.getDocument"});
+        let {nodeId} = await InspectorProtocol.awaitCommand({method: "DOM.querySelector", params: {nodeId: root.nodeId, selector}});
+        let {matchedCSSRules} = await InspectorProtocol.awaitCommand({method: "CSS.getMatchedStylesForNode", params: {nodeId}});
+        return matchedCSSRules.map(({rule}) => rule).filter((rule) => rule.origin === "author");
+    }
+
+    async function logStyleSheetTexts(styleSheetIds) {
+        for (let styleSheetId of styleSheetIds) {
+            let {text} = await InspectorProtocol.awaitCommand({method: "CSS.getStyleSheetText", params: {styleSheetId}});
+            ProtocolTest.log(text);
+        }
+    }
+
+    suite.addTestCase({
+        name: "CSS.setStyleText.Mixin.Declarations",
+        description: "Editing the rules that mixins apply should edit the rules they come from, and editing the rules after mixins should edit them.",
+        async test() {
+            let styleSheetIds = new Set;
+            for (let [selector, value, newValue] of [
+                ["#fallback", "rgb(1, 1, 1)", "rgb(10, 10, 10)"],
+                ["#fallback > .child", "rgb(2, 2, 2)", "rgb(20, 20, 20)"],
+                ["#fallback", "rgb(3, 3, 3)", "rgb(30, 30, 30)"],
+                ["#fallback", "rgb(4, 4, 4)", "rgb(40, 40, 40)"],
+                ["#contents", "rgb(5, 5, 5)", "rgb(50, 50, 50)"],
+                ["#after-mixins", "rgb(6, 6, 6)", "rgb(60, 60, 60)"],
+                ["#after-applications", "rgb(7, 7, 7)", "rgb(70, 70, 70)"],
+            ]) {
+                let rules = await authorRulesForSelector(selector);
+                let rule = rules.find((rule) => rule.style.cssProperties.some((property) => property.name === "color" && property.value === value));
+                if (!rule) {
+                    ProtocolTest.fail(`Should find a rule for ${selector} with "color: ${value}".`);
+                    continue;
+                }
+
+                let groupings = rule.appliedGroupings || rule.groupings || [];
+                ProtocolTest.log(`Editing "color: ${value}" of ${selector} in ${JSON.stringify(groupings.map((grouping) => grouping.type))}...`);
+                styleSheetIds.add(rule.style.styleId.styleSheetId);
+                for (let grouping of groupings) {
+                    if (grouping.ruleId)
+                        styleSheetIds.add(grouping.ruleId.styleSheetId);
+                }
+                await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: `color: ${newValue};`}});
+            }
+
+            for (let [selector, value] of [
+                ["#fallback", "rgb(30, 30, 30)"],
+                ["#fallback > .child", "rgb(20, 20, 20)"],
+                ["#contents", "rgb(50, 50, 50)"],
+                ["#after-mixins", "rgb(60, 60, 60)"],
+                ["#after-applications", "rgb(70, 70, 70)"],
+            ]) {
+                let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression: `getComputedStyle(document.querySelector("${selector}")).color`}});
+                ProtocolTest.expectEqual(result.value, value, `${selector} should have the edited color.`);
+            }
+
+            ProtocolTest.log("");
+            await logStyleSheetTexts(styleSheetIds);
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.setStyleText.Mixin.Toggled",
+        description: "Commenting out the declarations of a block in a mixin body or a contents block should keep the rules after it editable.",
+        async test() {
+            for (let [selector, value] of [["#toggled-in-media", "rgb(8, 8, 8)"], ["#toggled-in-contents", "rgb(9, 9, 9)"]]) {
+                let rule = (await authorRulesForSelector(selector)).find((rule) => rule.style.cssProperties.some((property) => property.value === value));
+                ProtocolTest.log(`Commenting out "color: ${value}" of ${selector} in ${JSON.stringify((rule.appliedGroupings || []).map((grouping) => grouping.type))}...`);
+                await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: `/* color: ${value}; */`}});
+            }
+
+            let rule = (await authorRulesForSelector("#after-applications")).find((rule) => rule.selectorList.text === "#after-applications");
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: "color: rgb(77, 77, 77);"}});
+            let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression: `getComputedStyle(document.querySelector("#after-applications")).color`}});
+            ProtocolTest.expectEqual(result.value, "rgb(77, 77, 77)", "#after-applications should have the edited color.");
+
+            for (let styleSheetId of new Set([rule.style.styleId.styleSheetId])) {
+                let {text} = await InspectorProtocol.awaitCommand({method: "CSS.getStyleSheetText", params: {styleSheetId}});
+                ProtocolTest.log(text);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <div id="fallback"><div class="child"></div></div>
+    <div id="contents"></div>
+    <div id="empty-contents"></div>
+    <div id="after-mixins"></div>
+    <div id="toggled-in-media"></div>
+    <div id="toggled-in-contents"></div>
+    <div id="after-applications"></div>
+</body>
+</html>

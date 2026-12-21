@@ -88,6 +88,15 @@
     text += `@mixin --conditions-${i} { @layer a { @media (width > ${i}px) { @apply --conditions-${i - 1}; } } @layer b { @media (height > ${i}px) { @apply --conditions-${i - 1}; } } }`;
   text += "#conditions { @apply --conditions-17; }";
 
+  // Mixins applying each other several times with contents blocks, with many @contents rules.
+  text += "@mixin --contents-0 {";
+  for (let i = 0; i < 200; ++i)
+    text += "@contents;";
+  text += "}";
+  for (let i = 1; i <= 17; ++i)
+    text += `@mixin --contents-${i} { @apply --contents-${i - 1} { color: green; } @apply --contents-${i - 1} {} }`;
+  text += "#contents { @apply --contents-17 { color: green; } }";
+
   // Mixins nesting rules deeply, applying each other.
   const nesting = 125;
   text += "@mixin --nested-0 { color: green; }";
@@ -103,4 +112,5 @@
 <div id="containers"></div>
 <div id="selectors" class="selector-0"></div>
 <div id="conditions"></div>
+<div id="contents"></div>
 <div id="nested"><div><div></div></div></div>

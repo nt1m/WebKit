@@ -146,12 +146,28 @@ inline void ElementRuleCollector::addMatchedRule(const RuleData& ruleData, unsig
     m_matchedRules.append({ &ruleData, specificity, scopingRootDistance, matchRequest.styleScopeOrdinal, cascadeLayerPriority });
     if (ruleData.hasPropertiesWithHiddenNames()) [[unlikely]]
         m_propertiesWithHiddenNames.add(&ruleData, ruleSet.propertiesFor(ruleData));
+    if (m_shouldCollectMixinApplications) [[unlikely]]
+        addMixinApplications(ruleData, ruleSet);
+}
+
+void ElementRuleCollector::setCollectMixinApplications(bool value)
+{
+    ASSERT(m_mode == SelectorChecker::Mode::CollectingRules);
+    m_shouldCollectMixinApplications = value;
+}
+
+void ElementRuleCollector::addMixinApplications(const RuleData& ruleData, const RuleSet& ruleSet)
+{
+    if (auto origin = ruleSet.appliedMixinRuleOriginFor(ruleData))
+        m_appliedMixinRuleOrigins.add(&ruleData, WTF::move(*origin));
 }
 
 void ElementRuleCollector::clearMatchedRules()
 {
     m_matchedRules.clear();
     m_propertiesWithHiddenNames.clear();
+    if (m_shouldCollectMixinApplications) [[unlikely]]
+        m_appliedMixinRuleOrigins.clear();
     m_matchedRuleTransferIndex = 0;
 }
 
@@ -331,7 +347,12 @@ void ElementRuleCollector::transferMatchedRules(DeclarationOrigin declarationOri
             break;
 
         if (m_mode == SelectorChecker::Mode::CollectingRules) {
-            m_matchedRuleList.append({ protect(matchedRule.ruleData->styleRule()), matchedRule.ruleData->selectorListIndex() });
+            auto& ruleData = *matchedRule.ruleData;
+            m_matchedRuleList.append({
+                protect(ruleData.styleRule()),
+                ruleData.selectorListIndex(),
+                m_shouldCollectMixinApplications ? m_appliedMixinRuleOrigins.getOptional(&ruleData) : std::nullopt,
+            });
             continue;
         }
 

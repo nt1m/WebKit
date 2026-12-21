@@ -38,11 +38,15 @@ public:
 
     String cssText() const final;
 
+    const StyleRuleContents& styleRuleContents() const LIFETIME_BOUND { return m_contentsRule; }
+
 private:
     CSSContentsStatementRule(StyleRuleContents&, CSSStyleSheet*);
 
     StyleRuleType styleRuleType() const final { return StyleRuleType::ContentsStatement; }
     void reattach(StyleRuleBase&) final;
+
+    Ref<StyleRuleContents> m_contentsRule;
 };
 
 } // namespace WebCore

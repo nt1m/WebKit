@@ -1,0 +1,147 @@
+Tests for the CSS.getMatchedStyleForNode command and the rules that mixins apply.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.MixinGrouping
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.Declarations
+- "" (implicitly nested) { color: green; } on line 220
+  groupings: ["mixin-rule \"--declarations(--size: 8px)\""]
+  applied groupings: ["mixin-rule \"--declarations(--size: 8px)\"","apply-rule \"--declarations(16px)\" (replaced)","style-rule \"#declarations\""]
+- "#declarations" { color: red; } on line 293
+  groupings: []
+PASS: The declaration before the @apply rule should be overridden.
+PASS: The declaration of the mixin should be the effective one.
+PASS: The computed value should not be implicit.
+PASS: The @mixin rule should be in the style sheet of the rule.
+PASS: The @apply rule should be in another style sheet.
+PASS: The @mixin rule should not be editable.
+PASS: The @apply rule should not be editable.
+Copied rule:
+@mixin --declarations(--size: 8px) {
+    color: green;
+}
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.NestedStyleRule
+- "& > .child" { color: green; } on line 225
+  groupings: ["mixin-rule \"--nested-style-rule\""]
+  applied groupings: ["mixin-rule \"--nested-style-rule\"","apply-rule \"--nested-style-rule\" (replaced)","style-rule \"#nested-style-rule\""]
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.NestedApplication
+- "" (implicitly nested) { outline-color: green; } on line 234
+  groupings: ["mixin-rule \"--outer\""]
+  applied groupings: ["mixin-rule \"--outer\"","apply-rule \"--outer\" (replaced)","style-rule \"#nested-application\""]
+- "" (implicitly nested) { color: green; } on line 230
+  groupings: ["mixin-rule \"--inner\""]
+  applied groupings: ["mixin-rule \"--inner\"","apply-rule \"--inner\" (replaced)","mixin-rule \"--outer\"","apply-rule \"--outer\" (replaced)","style-rule \"#nested-application\""]
+- "#nested-application" {  } on line 302
+  groupings: []
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ContentsBlock
+- "" (implicitly nested) { color: green; } on line 307
+  groupings: ["apply-rule \"--contents-block\"","style-rule \"#contents-block\""]
+  applied groupings: ["contents-rule (replaced)","style-rule \"& > .child\"","mixin-rule \"--contents-block\"","apply-rule \"--contents-block\" (replaced)","style-rule \"#contents-block\""]
+- "& > .child" {  } on line 240
+  groupings: ["mixin-rule \"--contents-block\""]
+  applied groupings: ["mixin-rule \"--contents-block\"","apply-rule \"--contents-block\" (replaced)","style-rule \"#contents-block\""]
+Copied rule:
+#contents-block {
+    @apply --contents-block {
+        color: green;
+    }
+}
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ContentsFallback
+- "" (implicitly nested) { color: green; } on line 246
+  groupings: ["contents-rule","mixin-rule \"--contents-fallback\""]
+  applied groupings: ["contents-rule","mixin-rule \"--contents-fallback\"","apply-rule \"--contents-fallback\" (replaced)","style-rule \"#contents-fallback\""]
+- "#contents-fallback" {  } on line 312
+  groupings: []
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.CascadeLayers
+- "" (implicitly nested) { color: green; } on line 252
+  groupings: ["mixin-rule \"--layered\"","layer-rule \"mixins\""]
+  applied groupings: ["mixin-rule \"--layered\"","apply-rule \"--layered\" (replaced)","style-rule \"#cascade-layers\"","layer-rule \"application\""]
+- "#cascade-layers" {  } on line 317
+  groupings: ["layer-rule \"application\""]
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.UnknownMixin
+- "#unknown-mixin" { color: green; } on line 322
+  groupings: []
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.DoubleApplication
+- "" (implicitly nested) { color: green; } on line 257
+  groupings: ["mixin-rule \"--double\""]
+  applied groupings: ["mixin-rule \"--double\"","apply-rule \"--double\" (replaced)","style-rule \".double-second\""]
+- ".double-second" {  } on line 331
+  groupings: []
+- "" (implicitly nested) { color: green; } on line 257
+  groupings: ["mixin-rule \"--double\""]
+  applied groupings: ["mixin-rule \"--double\"","apply-rule \"--double\" (replaced)","style-rule \".double-first\""]
+- ".double-first" {  } on line 327
+  groupings: []
+PASS: Both applications of the mixin should have their own style.
+PASS: The declaration of the first application should be overridden.
+PASS: The declaration of the second application should not be overridden.
+PASS: Only the second application should be left.
+PASS: The applications should have different styles again.
+PASS: The declaration of the first application should be overridden again.
+PASS: The declaration of the second application should still not be overridden.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ImportedStyleSheet
+- "" (implicitly nested) { color: green; } on line 0
+  groupings: ["mixin-rule \"--imported\""]
+  applied groupings: ["mixin-rule \"--imported\"","apply-rule \"--imported\" (replaced)","style-rule \"#imported-style-sheet\""]
+- "#imported-style-sheet" {  } on line 335
+  groupings: []
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ShadowTree
+- "" (implicitly nested) { color: green; } on line 261
+  groupings: ["mixin-rule \"--shadow-tree\""]
+  applied groupings: ["mixin-rule \"--shadow-tree\"","apply-rule \"--shadow-tree\" (replaced)","style-rule \"#shadow-tree\""]
+- "#shadow-tree" {  } on line 0
+  groupings: []
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ContentsFallbackAndContentsBlock
+- "" (implicitly nested) { background-color: green; } on line 352
+  groupings: ["apply-rule \"--contents-fallback-and-block\"","style-rule \".contents-block\""]
+  applied groupings: ["contents-rule (replaced)","mixin-rule \"--contents-fallback-and-block\"","apply-rule \"--contents-fallback-and-block\" (replaced)","style-rule \".contents-block\""]
+- ".contents-block" {  } on line 351
+  groupings: []
+- "" (implicitly nested) { color: green; } on line 270
+  groupings: ["contents-rule","mixin-rule \"--contents-fallback-and-block\""]
+  applied groupings: ["contents-rule","mixin-rule \"--contents-fallback-and-block\"","apply-rule \"--contents-fallback-and-block\" (replaced)","style-rule \".contents-fallback\""]
+- ".contents-fallback" {  } on line 347
+  groupings: []
+PASS: Both applications should have a @contents grouping.
+PASS: The @contents groupings should be different.
+PASS: Only one of them should be replaced.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.ImportantInCascadeLayers
+- "#important-in-cascade-layers" { color: red !important; } on line 363
+  groupings: []
+- "" (implicitly nested) { color: green !important; } on line 275
+  groupings: ["mixin-rule \"--important\""]
+  applied groupings: ["mixin-rule \"--important\"","apply-rule \"--important\" (replaced)","style-rule \"#important-in-cascade-layers\"","layer-rule \"important\""]
+- "#important-in-cascade-layers" {  } on line 358
+  groupings: ["layer-rule \"important\""]
+PASS: The !important declaration of the mixin in a cascade layer should not be overridden.
+PASS: The unlayered !important declaration should be overridden.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.StartingStyle
+- "" (implicitly nested) { opacity: 0; } on line 280
+  groupings: ["starting-style-rule","mixin-rule \"--starting-style\""]
+  applied groupings: ["starting-style-rule","mixin-rule \"--starting-style\"","apply-rule \"--starting-style\" (replaced)","style-rule \"#starting-style\""]
+- "#starting-style" { opacity: 1; } on line 367
+  groupings: []
+PASS: The declaration in the @starting-style rule of the mixin should be overridden.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.Inherited
+- "" (implicitly nested) { color: green; } on line 265
+  groupings: ["mixin-rule \"--inherited\""]
+  applied groupings: ["mixin-rule \"--inherited\"","apply-rule \"--inherited\" (replaced)","style-rule \"#inherited\""]
+PASS: The inherited declaration of the mixin should be the effective one.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinGrouping.PseudoElement
+- "&::before" { content: ""; color: green; } on line 286
+  groupings: ["mixin-rule \"--pseudo-element\""]
+  applied groupings: ["mixin-rule \"--pseudo-element\"","apply-rule \"--pseudo-element\" (replaced)","style-rule \"#pseudo-element\""]
+

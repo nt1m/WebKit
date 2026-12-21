@@ -131,6 +131,8 @@ public:
         EmptyCSSRules       = 1 << 3,
         AllButEmptyCSSRules = UAAndUserCSSRules | AuthorCSSRules,
         AllCSSRules         = AllButEmptyCSSRules | EmptyCSSRules,
+        // For Web Inspector, also report which rules the copies added by mixin applications come from.
+        MixinApplications = 1 << 4,
     };
     Vector<MatchedStyleRule> styleRulesForElement(const Element*, unsigned rulesToInclude = AllButEmptyCSSRules);
     Vector<MatchedStyleRule> pseudoStyleRulesForElement(const Element*, const std::optional<Style::PseudoElementRequest>&, unsigned rulesToInclude = AllButEmptyCSSRules);

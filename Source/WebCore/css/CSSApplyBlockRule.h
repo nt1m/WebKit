@@ -40,11 +40,12 @@ public:
 
     String cssText() const final;
 
+    NODELETE const StyleRuleApply& styleRuleApply() const LIFETIME_BOUND;
+
 private:
     CSSApplyBlockRule(StyleRuleApply&, CSSStyleSheet*);
 
     StyleRuleType styleRuleType() const final { return StyleRuleType::ApplyBlock; }
-    NODELETE const StyleRuleApply& styleRuleApply() const;
 };
 
 } // namespace WebCore

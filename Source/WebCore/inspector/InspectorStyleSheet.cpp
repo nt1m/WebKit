@@ -26,7 +26,10 @@
 #include "config.h"
 #include "InspectorStyleSheet.h"
 
+#include "CSSApplyBlockRule.h"
 #include "CSSContainerRule.h"
+#include "CSSContentsBlockRule.h"
+#include "CSSContentsStatementRule.h"
 #include "CSSGroupingRule.h"
 #include "CSSImportRule.h"
 #include "CSSKeyframeRule.h"
@@ -34,6 +37,7 @@
 #include "CSSLayerBlockRule.h"
 #include "CSSLayerStatementRule.h"
 #include "CSSMediaRule.h"
+#include "CSSMixinRule.h"
 #include "CSSNestedDeclarations.h"
 #include "CSSParser.h"
 #include "CSSParserEnum.h"
@@ -73,6 +77,7 @@
 #include "StyleResolver.h"
 #include "StyleRule.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleMixin.h"
 #include "StyleSheetContents.h"
 #include "StyleSheetList.h"
 #include <JavaScriptCore/ContentSearchUtilities.h>
@@ -109,9 +114,12 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::Scope:
     case StyleRuleType::StartingStyle:
     case StyleRuleType::Keyframes:
+    case StyleRuleType::Mixin:
+    case StyleRuleType::ApplyBlock:
+    case StyleRuleType::ContentsBlock:
         // These rules MUST be handled by the following methods in order to provide functionality in
         // and avoid mismatched lists of source data and CSSOM wrappers:
-        // - `isValidRuleHeaderText`
+        // - `isValidRuleHeaderText`, unless their header text isn't editable, like for @mixin, @apply and @contents
         // - `protocolGroupingTypeForStyleRuleType`
         // - `asCSSRuleList`
         // - `InspectorCSSOMWrappers::collect` .
@@ -119,6 +127,9 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
 
     case StyleRuleType::NestedDeclarations:
     case StyleRuleType::Keyframe:
+    // The rules that mixin applications add are where these rules are, so they are groupings of those rules.
+    case StyleRuleType::ApplyStatement:
+    case StyleRuleType::ContentsStatement:
         return RuleFlatteningStrategy::CommitSelfOnly;
 
     // FIXME (webkit.org/b/284176): support @position-try in Web Inspector.
@@ -140,12 +151,7 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::EnvironmentMap:
     case StyleRuleType::Function:
     case StyleRuleType::FunctionDeclarations:
-    // FIXME: Support mixins and @private in Web Inspector.
-    case StyleRuleType::Mixin:
-    case StyleRuleType::ApplyStatement:
-    case StyleRuleType::ApplyBlock:
-    case StyleRuleType::ContentsStatement:
-    case StyleRuleType::ContentsBlock:
+    // FIXME: Support @private in Web Inspector.
     case StyleRuleType::Private:
         // These rule types do not contain rules that apply directly to an element (i.e. these rules should not appear
         // in the Styles details sidebar of the Elements tab in Web Inspector).
@@ -251,6 +257,14 @@ NODELETE static std::optional<Inspector::Protocol::CSS::Grouping::Type> protocol
         return Inspector::Protocol::CSS::Grouping::Type::StartingStyleRule;
     case StyleRuleType::Keyframes:
         return Inspector::Protocol::CSS::Grouping::Type::KeyframesRule;
+    case StyleRuleType::Mixin:
+        return Inspector::Protocol::CSS::Grouping::Type::MixinRule;
+    case StyleRuleType::ApplyStatement:
+    case StyleRuleType::ApplyBlock:
+        return Inspector::Protocol::CSS::Grouping::Type::ApplyRule;
+    case StyleRuleType::ContentsStatement:
+    case StyleRuleType::ContentsBlock:
+        return Inspector::Protocol::CSS::Grouping::Type::ContentsRule;
     default:
         return std::nullopt;
     }
@@ -397,7 +411,9 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
     // match this structure by creating one inferred entry per contiguous block of properties,
     // inserted after the child rule each block follows. Properties before the first child rule stay with
     // the parent rule's own styleSourceData.
-    bool shouldCreateInferredRules = rule->containsImplicitlyNestedProperties;
+    // A mixin body is parsed like the body of a style rule, and the contents blocks of @apply and @contents rules are nested
+    // declarations rules, so their declarations are in nested declarations rules too.
+    bool shouldCreateInferredRules = rule->containsImplicitlyNestedProperties || rule->type == StyleRuleType::Mixin || rule->type == StyleRuleType::ApplyBlock || rule->type == StyleRuleType::ContentsBlock;
     if (!shouldCreateInferredRules && rule->styleSourceData && rule->styleSourceData->propertyData.size()) {
         if (rule->type == StyleRuleType::Style && !rule->childRules.isEmpty()) {
             shouldCreateInferredRules = true;
@@ -406,7 +422,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
             // does not create a StyleRuleNestedDeclarations. We need to create an inferred entry to
             // keep alignment with the CSSNestedDeclarations CSSOM wrapper that still exists from before the toggle.
             for (auto& parentData : m_currentRuleDataStack) {
-                if (parentData->type == StyleRuleType::Style) {
+                if (parentData->type == StyleRuleType::Style || parentData->type == StyleRuleType::Mixin) {
                     shouldCreateInferredRules = true;
                     break;
                 }
@@ -823,15 +839,25 @@ RefPtr<Inspector::Protocol::CSS::Grouping> InspectorStyleSheet::buildObjectForGr
 Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buildArrayForGroupings(CSSRule& rule)
 {
     auto groupingsPayload = JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>::create();
+    appendGroupings(groupingsPayload, rule, nullptr);
+    return groupingsPayload;
+}
 
+// Appends the groupings of the ancestors of the rule, innermost first, up to the given ancestor, or up to the style sheets
+// containing the rule if there's none.
+void InspectorStyleSheet::appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>& groupingsPayload, CSSRule& rule, const CSSRule* outerAncestor)
+{
     RefPtr parentRule = &rule;
 
     while (parentRule) {
         // The rule for which we are building groupings should not be included in the array of groupings, otherwise
         // every CSSStyleRule will have itself as its first grouping.
         if (parentRule.get() != &rule) {
+            if (parentRule == outerAncestor)
+                return;
+
             if (auto groupingRule = buildObjectForGrouping(parentRule.get()))
-                groupingsPayload->addItem(groupingRule.releaseNonNull());
+                groupingsPayload.addItem(groupingRule.releaseNonNull());
             else if (RefPtr importRule = dynamicDowncast<CSSImportRule>(parentRule.get())) {
                 // FIXME: <webkit.org/b/246958> Show import rule as a single rule, instead of two rules for media and layer.
                 auto sourceURL = sourceURLForCSSRule(*importRule);
@@ -842,7 +868,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                     layerRulePayload->setText(layerName);
                     if (!sourceURL.isEmpty())
                         layerRulePayload->setSourceURL(sourceURL);
-                    groupingsPayload->addItem(WTF::move(layerRulePayload));
+                    groupingsPayload.addItem(WTF::move(layerRulePayload));
                 }
 
                 if (Ref media = importRule->media(); media->length() && media->mediaText() != "all"_s) {
@@ -852,7 +878,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                     mediaRulePayload->setText(media->mediaText());
                     if (!sourceURL.isEmpty())
                         mediaRulePayload->setSourceURL(sourceURL);
-                    groupingsPayload->addItem(WTF::move(mediaRulePayload));
+                    groupingsPayload.addItem(WTF::move(mediaRulePayload));
                 }
             }
         }
@@ -860,6 +886,11 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
         if (parentRule->parentRule()) {
             parentRule = parentRule->parentRule();
             continue;
+        }
+
+        if (outerAncestor) {
+            ASSERT_NOT_REACHED();
+            return;
         }
 
         RefPtr styleSheet = parentRule->parentStyleSheet();
@@ -880,7 +911,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                 if (!sourceURL.isEmpty())
                     sheetGroupingPayload->setSourceURL(sourceURL);
 
-                groupingsPayload->addItem(WTF::move(sheetGroupingPayload));
+                groupingsPayload.addItem(WTF::move(sheetGroupingPayload));
             }
 
             parentRule = styleSheet->ownerRule();
@@ -890,7 +921,64 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
             styleSheet = styleSheet->parentStyleSheet();
         }
     }
+}
 
+// The rules that mixin applications add are copies, which Web Inspector shows as the rules they copy, with the groupings of where
+// the mixin applications put them.
+RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForAppliedMixinRule(CSSRule& rule, const Vector<Ref<CSSRule>>& replacedRules)
+{
+    auto result = buildObjectForRule(&rule);
+    if (!result)
+        return nullptr;
+    if (auto appliedGroupingsPayload = buildArrayForGroupingsInMixinApplications(rule, replacedRules))
+        result->setAppliedGroupings(appliedGroupingsPayload.releaseNonNull());
+    return result;
+}
+
+// The groupings of a rule in a mixin body or a contents block, from the innermost one: its groupings in the mixin body or the
+// contents block, the @apply or @contents rule that this mixin body or contents block replaces, and so on.
+RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buildArrayForGroupingsInMixinApplications(CSSRule& rule, const Vector<Ref<CSSRule>>& replacedRules)
+{
+    if (replacedRules.isEmpty() || !m_listener)
+        return nullptr;
+
+    auto styleSheetForRule = [&](CSSRule& rule) -> RefPtr<InspectorStyleSheet> {
+        if (RefPtr styleSheet = rule.parentStyleSheet())
+            return &m_listener->bindStyleSheet(styleSheet.get());
+        return nullptr;
+    };
+
+    auto groupingsPayload = JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>::create();
+    Ref<CSSRule> currentRule = rule;
+    for (auto& replacedRule : replacedRules) {
+        // A mixin body replaces an @apply rule, and the contents block of an @apply rule replaces a @contents rule.
+        bool isInContentsBlock = is<CSSContentsStatementRule>(replacedRule) || is<CSSContentsBlockRule>(replacedRule);
+        RefPtr body = currentRule->parentRule();
+        while (body && !(isInContentsBlock ? is<CSSApplyBlockRule>(*body) : is<CSSMixinRule>(*body)))
+            body = body->parentRule();
+
+        RefPtr styleSheet = styleSheetForRule(currentRule);
+        RefPtr replacedRuleStyleSheet = styleSheetForRule(replacedRule);
+        if (!body || !styleSheet || !replacedRuleStyleSheet)
+            return nullptr;
+
+        styleSheet->appendGroupings(groupingsPayload, currentRule, body.get());
+        // The @apply rule of a contents block is a grouping of the rules replacing that @apply rule.
+        if (!isInContentsBlock) {
+            if (auto mixinGrouping = styleSheet->buildObjectForGrouping(body.get()))
+                groupingsPayload->addItem(mixinGrouping.releaseNonNull());
+        }
+        if (auto replacedRuleGrouping = replacedRuleStyleSheet->buildObjectForGrouping(replacedRule.ptr())) {
+            replacedRuleGrouping->setIsReplaced(true);
+            groupingsPayload->addItem(replacedRuleGrouping.releaseNonNull());
+        }
+        currentRule = replacedRule;
+    }
+
+    RefPtr styleSheet = styleSheetForRule(currentRule);
+    if (!styleSheet)
+        return nullptr;
+    styleSheet->appendGroupings(groupingsPayload, currentRule, nullptr);
     return groupingsPayload;
 }
 

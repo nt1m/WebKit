@@ -56,6 +56,12 @@ class RuleSet;
 
 using CascadeLayerPriority = uint16_t;
 
+// For Web Inspector, the rule that a mixin application copies, and the @apply and @contents rules it replaces, innermost first.
+struct AppliedMixinRuleOrigin {
+    Ref<const StyleRule> rule;
+    Vector<Ref<const StyleRuleBase>> replacedRules;
+};
+
 struct RuleSetAndNegation {
     RefPtr<const RuleSet> ruleSet;
     IsNegation isNegation { IsNegation::No };
@@ -163,6 +169,7 @@ public:
     // The mixins that the rules apply from the outer tree scopes, or null for the names that none of them defines.
     using OuterScopeMixins = Vector<std::pair<AtomString, RefPtr<const StyleRuleMixin>>>;
     const OuterScopeMixins& outerScopeMixins() const LIFETIME_BOUND { return m_outerScopeMixins; }
+    std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOriginFor(const RuleData&) const;
 
 #if ENABLE(SPATIAL_PORTAL)
     NODELETE RefPtr<const StyleRuleEnvironmentMap> environmentMapRuleForName(const AtomString&) const;
@@ -178,6 +185,7 @@ private:
     using CascadeLayerIdentifier = unsigned;
     using ContainerQueryIdentifier = unsigned;
     using ScopeRuleIdentifier = unsigned;
+    using MixinSubstitutionIdentifier = unsigned;
 
     void addRule(RuleData&&, CascadeLayerIdentifier, ContainerQueryIdentifier, ScopeRuleIdentifier, RuleFeatureSet::CollectionContext*);
     void addRuleToBucket(RuleData&);
@@ -217,6 +225,22 @@ private:
     };
     const ContainerQueryAndParent& containerQueryForIdentifier(ContainerQueryIdentifier identifier) const LIFETIME_BOUND { return m_containerQueries[identifier - 1]; }
     Vector<Ref<const StyleRuleContainer>> containerQueryChainFor(ContainerQueryIdentifier) const;
+
+    struct MixinSubstitutionAndParent {
+        // The @apply rule that a mixin body replaces, or the @contents rule that the contents block of the @apply rule of the
+        // parent replaces.
+        Ref<const StyleRuleBase> replacedRule;
+        MixinSubstitutionIdentifier parent;
+    };
+
+    Vector<Ref<const StyleRuleBase>> mixinSubstitutionChainFor(MixinSubstitutionIdentifier) const;
+
+    struct AppliedMixinRule {
+        unsigned firstRulePosition;
+        MixinSubstitutionIdentifier substitution;
+        Ref<const StyleRule> copy;
+        Ref<const StyleRule> rule;
+    };
 
     struct DynamicMediaQueryRules {
         Vector<Box<const MQ::MediaQueryList>> mediaQueries;
@@ -289,6 +313,10 @@ private:
     // @mixin
     HashMap<AtomString, Ref<const StyleRuleMixin>> m_mixins;
     OuterScopeMixins m_outerScopeMixins;
+    // The rules that mixin applications add are copies, which Web Inspector shows as the rules they copy.
+    Vector<MixinSubstitutionAndParent> m_mixinSubstitutions;
+    // Ordered by the position of the first rule data of the copy.
+    Vector<AppliedMixinRule> m_appliedMixinRules;
 
 #if ENABLE(SPATIAL_PORTAL)
     HashMap<AtomString, Ref<const StyleRuleEnvironmentMap>> m_environmentMapRules;

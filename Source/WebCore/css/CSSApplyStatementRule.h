@@ -41,6 +41,8 @@ public:
 
     String cssText() const final;
 
+    const StyleRuleApply& styleRuleApply() const LIFETIME_BOUND { return m_applyRule; }
+
 private:
     CSSApplyStatementRule(StyleRuleApply&, CSSStyleSheet*);
 

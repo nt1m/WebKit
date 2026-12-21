@@ -423,6 +423,10 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
 
     _shouldIncludeStyle(style)
     {
+        // The declarations of mixins are where they are applied, not in rules of their own.
+        if (style.ownerRule?.appliedGroupings)
+            return false;
+
         return WI.settings.showUserAgentStyles.value || style.ownerRule?.type !== WI.CSSStyleSheet.Type.UserAgent;
     }
 

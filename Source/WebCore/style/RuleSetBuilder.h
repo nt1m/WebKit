@@ -102,6 +102,8 @@ private:
     void addAppliedMixinRule(const StyleRule&);
     bool canAddForMixinApplication(unsigned cost = 1);
     bool canAddCopyForMixinApplication(const CSSSelectorList&);
+    RefPtr<const StyleRule> addCopyForMixinApplication(const StyleRule&, CSSSelectorList&&);
+    RuleSet::MixinSubstitutionIdentifier addMixinSubstitution(const StyleRuleBase& replacedRule);
 
     struct MediaQueryCollector {
         ~MediaQueryCollector();
@@ -161,6 +163,7 @@ private:
         std::optional<size_t> privateScopeOfApplyRule;
     };
     Vector<MixinApplication> m_mixinApplicationStack;
+    RuleSet::MixinSubstitutionIdentifier m_currentMixinSubstitutionIdentifier { 0 };
     CheckedPtr<Scope> m_scopeForOuterScopeMixins;
     unsigned m_mixinApplicationCount { 0 };
     unsigned m_mixinApplicationCost { 0 };

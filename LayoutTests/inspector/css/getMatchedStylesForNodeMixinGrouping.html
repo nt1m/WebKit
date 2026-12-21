@@ -1,0 +1,395 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.getMatchedStyleForNode.MixinGrouping");
+
+    function groupingsDescription(groupings)
+    {
+        return JSON.stringify((groupings || []).map((grouping) => {
+            let description = grouping.type;
+            if (grouping.text)
+                description += ` "${grouping.text}"`;
+            if (grouping.isReplaced)
+                description += " (replaced)";
+            return description;
+        }));
+    }
+
+    function logRule(rule)
+    {
+        InspectorTest.log(`- "${rule.selectorText}"${rule.isImplicitlyNested ? " (implicitly nested)" : ""} { ${rule.style.enabledProperties.map((property) => property.text).join(" ")} } on line ${rule.sourceCodeLocation?.lineNumber}`);
+        InspectorTest.log(`  groupings: ${groupingsDescription(rule.groupings)}`);
+        if (rule.appliedGroupings)
+            InspectorTest.log(`  applied groupings: ${groupingsDescription(rule.appliedGroupings)}`);
+    }
+
+    async function nodeStylesForSelector(selector, shadowHostSelector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let rootNode = documentNode;
+        if (shadowHostSelector)
+            rootNode = WI.domManager.nodeForId(await documentNode.querySelector(shadowHostSelector)).shadowRoots()[0];
+        let domNode = WI.domManager.nodeForId(await rootNode.querySelector(selector));
+        InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+        let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+        await domNodeStyles.refresh();
+        return domNodeStyles;
+    }
+
+    function addTestCase({name, description, selector, shadowHostSelector, handler})
+    {
+        suite.addTestCase({
+            name: "CSS.getMatchedStyleForNode.MixinGrouping." + name,
+            description,
+            async test() {
+                let domNodeStyles = await nodeStylesForSelector(selector, shadowHostSelector);
+                let authoredRules = domNodeStyles.matchedRules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author);
+                for (let rule of authoredRules)
+                    logRule(rule);
+                await handler?.(domNodeStyles, authoredRules);
+            },
+        });
+    }
+
+    addTestCase({
+        name: "Declarations",
+        description: "The declarations of a mixin should be where the @apply rule is.",
+        selector: "#declarations",
+        handler(domNodeStyles, rules) {
+            InspectorTest.expectThat(rules[1].style.propertyForName("color").overridden, "The declaration before the @apply rule should be overridden.");
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("color"), rules[0].style.propertyForName("color"), "The declaration of the mixin should be the effective one.");
+            InspectorTest.expectFalse(domNodeStyles.computedStyle.propertyForName("color").implicit, "The computed value should not be implicit.");
+            InspectorTest.expectEqual(rules[0].appliedGroupings[0].ownerStyleSheet, rules[0].ownerStyleSheet, "The @mixin rule should be in the style sheet of the rule.");
+            InspectorTest.expectNotEqual(rules[0].appliedGroupings[1].ownerStyleSheet, rules[0].ownerStyleSheet, "The @apply rule should be in another style sheet.");
+            InspectorTest.expectFalse(rules[0].appliedGroupings[0].editable, "The @mixin rule should not be editable.");
+            InspectorTest.expectFalse(rules[0].appliedGroupings[1].editable, "The @apply rule should not be editable.");
+            InspectorTest.log("Copied rule:");
+            InspectorTest.log(rules[0].style.generateFormattedText({includeGroupingsAndSelectors: true, multiline: true}));
+        },
+    });
+
+    addTestCase({
+        name: "NestedStyleRule",
+        description: "A style rule in a mixin should be nested in the rule applying the mixin.",
+        selector: "#nested-style-rule > .child",
+    });
+
+    addTestCase({
+        name: "NestedApplication",
+        description: "A mixin applied by a mixin should be where both @apply rules are.",
+        selector: "#nested-application",
+    });
+
+    addTestCase({
+        name: "ContentsBlock",
+        description: "The contents block of an @apply rule should be where the @contents rule is.",
+        selector: "#contents-block > .child",
+        handler(domNodeStyles, rules) {
+            InspectorTest.log("Copied rule:");
+            InspectorTest.log(rules[0].style.generateFormattedText({includeGroupingsAndSelectors: true, multiline: true}));
+        },
+    });
+
+    addTestCase({
+        name: "ContentsFallback",
+        description: "The fallback block of a @contents rule should be in the mixin.",
+        selector: "#contents-fallback",
+    });
+
+    addTestCase({
+        name: "CascadeLayers",
+        description: "The cascade layers of a mixin should be the ones where the @apply rule is.",
+        selector: "#cascade-layers",
+    });
+
+    addTestCase({
+        name: "UnknownMixin",
+        description: "An @apply rule without a mixin should not add rules.",
+        selector: "#unknown-mixin",
+    });
+
+    addTestCase({
+        name: "DoubleApplication",
+        description: "A mixin applied twice to an element should be in both places.",
+        selector: "#double-application",
+        async handler(domNodeStyles, rules) {
+            let appliedStyles = () => domNodeStyles.uniqueOrderedStyles.filter((style) => style.ownerRule?.appliedGroupings);
+            InspectorTest.expectEqual(appliedStyles().length, 2, "Both applications of the mixin should have their own style.");
+
+            // The second application comes after the first one, so it overrides it.
+            let [secondStyle, firstStyle] = appliedStyles();
+            InspectorTest.expectThat(firstStyle.propertyForName("color").overridden, "The declaration of the first application should be overridden.");
+            InspectorTest.expectFalse(secondStyle.propertyForName("color").overridden, "The declaration of the second application should not be overridden.");
+
+            // A new application on a later refresh has a style of its own.
+            await InspectorTest.evaluateInPage(`document.getElementById("double-application").classList.remove("double-first")`);
+            await domNodeStyles.refresh();
+            InspectorTest.expectEqual(appliedStyles().length, 1, "Only the second application should be left.");
+            await InspectorTest.evaluateInPage(`document.getElementById("double-application").classList.add("double-first")`);
+            await domNodeStyles.refresh();
+            let [newSecondStyle, newFirstStyle] = appliedStyles();
+            InspectorTest.expectNotEqual(newFirstStyle, newSecondStyle, "The applications should have different styles again.");
+            InspectorTest.expectThat(newFirstStyle.propertyForName("color").overridden, "The declaration of the first application should be overridden again.");
+            InspectorTest.expectFalse(newSecondStyle.propertyForName("color").overridden, "The declaration of the second application should still not be overridden.");
+        },
+    });
+
+    addTestCase({
+        name: "ImportedStyleSheet",
+        description: "A mixin of an imported style sheet should be where the @apply rule is.",
+        selector: "#imported-style-sheet",
+    });
+
+    addTestCase({
+        name: "ShadowTree",
+        description: "A mixin of the document applied in a shadow tree should be where the @apply rule is.",
+        selector: "#shadow-tree",
+        shadowHostSelector: "#shadow-host",
+    });
+
+    addTestCase({
+        name: "ContentsFallbackAndContentsBlock",
+        description: "A @contents rule should be replaced by a contents block in one application, and contain its fallback block in another one.",
+        selector: "#contents-fallback-and-block",
+        handler(domNodeStyles, rules) {
+            let contentsGroupings = rules.filter((rule) => rule.appliedGroupings).map((rule) => rule.appliedGroupings[0]);
+            InspectorTest.expectEqual(contentsGroupings.length, 2, "Both applications should have a @contents grouping.");
+            InspectorTest.expectNotEqual(contentsGroupings[0], contentsGroupings[1], "The @contents groupings should be different.");
+            InspectorTest.expectNotEqual(contentsGroupings[0].isReplaced, contentsGroupings[1].isReplaced, "Only one of them should be replaced.");
+        },
+    });
+
+    addTestCase({
+        name: "ImportantInCascadeLayers",
+        description: "The !important declarations of a mixin should be in the cascade layers where the @apply rule is.",
+        selector: "#important-in-cascade-layers",
+        handler(domNodeStyles, rules) {
+            let layeredDeclaration = rules.find((rule) => rule.appliedGroupings).style.propertyForName("color");
+            let unlayeredDeclaration = rules.find((rule) => rule.selectorText === "#important-in-cascade-layers" && !rule.groupings.length).style.propertyForName("color");
+            InspectorTest.expectFalse(layeredDeclaration.overridden, "The !important declaration of the mixin in a cascade layer should not be overridden.");
+            InspectorTest.expectThat(unlayeredDeclaration.overridden, "The unlayered !important declaration should be overridden.");
+        },
+    });
+
+    addTestCase({
+        name: "StartingStyle",
+        description: "The @starting-style rules of a mixin should be overridden by the other rules.",
+        selector: "#starting-style",
+        handler(domNodeStyles, rules) {
+            let startingStyleDeclaration = rules.find((rule) => rule.appliedGroupings).style.propertyForName("opacity");
+            InspectorTest.expectThat(startingStyleDeclaration.overridden, "The declaration in the @starting-style rule of the mixin should be overridden.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStyleForNode.MixinGrouping.Inherited",
+        description: "The inherited declarations of a mixin should be where the @apply rule is.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#inherited > .child");
+            for (let {matchedRules} of domNodeStyles.inheritedRules) {
+                for (let rule of matchedRules.filter((rule) => rule.appliedGroupings))
+                    logRule(rule);
+            }
+            InspectorTest.expectThat(domNodeStyles.effectivePropertyForName("color")?.ownerStyle.ownerRule.appliedGroupings, "The inherited declaration of the mixin should be the effective one.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStyleForNode.MixinGrouping.PseudoElement",
+        description: "The pseudo-element rules of a mixin should be where the @apply rule is.",
+        async test() {
+            let domNodeStyles = await nodeStylesForSelector("#pseudo-element");
+            for (let style of domNodeStyles.pseudoElements.get(WI.CSSManager.PseudoSelectorNames.Before).uniqueOrderedStyles) {
+                if (style.ownerRule?.appliedGroupings)
+                    logRule(style.ownerRule);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    @import url("resources/imported-mixin.css");
+
+    @mixin --declarations(--size: 8px) {
+        color: green;
+    }
+
+    @mixin --nested-style-rule {
+        & > .child {
+            color: green;
+        }
+    }
+
+    @mixin --inner {
+        color: green;
+    }
+
+    @mixin --outer {
+        @apply --inner;
+        outline-color: green;
+    }
+
+    @mixin --contents-block {
+        & > .child {
+            @contents;
+        }
+    }
+
+    @mixin --contents-fallback {
+        @contents {
+            color: green;
+        }
+    }
+
+    @layer mixins {
+        @mixin --layered {
+            color: green;
+        }
+    }
+
+    @mixin --double {
+        color: green;
+    }
+
+    @mixin --shadow-tree {
+        color: green;
+    }
+
+    @mixin --inherited {
+        color: green;
+    }
+
+    @mixin --contents-fallback-and-block {
+        @contents {
+            color: green;
+        }
+    }
+
+    @mixin --important {
+        color: green !important;
+    }
+
+    @mixin --starting-style {
+        @starting-style {
+            opacity: 0;
+        }
+    }
+
+    @mixin --pseudo-element {
+        &::before {
+            content: "";
+            color: green;
+        }
+    }
+</style>
+<style>
+    #declarations {
+        color: red;
+        @apply --declarations(16px);
+    }
+
+    #nested-style-rule {
+        @apply --nested-style-rule;
+    }
+
+    #nested-application {
+        @apply --outer;
+    }
+
+    #contents-block {
+        @apply --contents-block {
+            color: green;
+        }
+    }
+
+    #contents-fallback {
+        @apply --contents-fallback;
+    }
+
+    @layer application {
+        #cascade-layers {
+            @apply --layered;
+        }
+    }
+
+    #unknown-mixin {
+        color: green;
+        @apply --unknown;
+    }
+
+    .double-first {
+        @apply --double;
+    }
+
+    .double-second {
+        @apply --double;
+    }
+
+    #imported-style-sheet {
+        @apply --imported;
+    }
+
+    #inherited {
+        @apply --inherited;
+    }
+
+    #pseudo-element {
+        @apply --pseudo-element;
+    }
+
+    .contents-fallback {
+        @apply --contents-fallback-and-block;
+    }
+
+    .contents-block {
+        @apply --contents-fallback-and-block {
+            background-color: green;
+        }
+    }
+
+    @layer important {
+        #important-in-cascade-layers {
+            @apply --important;
+        }
+    }
+
+    #important-in-cascade-layers {
+        color: red !important;
+    }
+
+    #starting-style {
+        opacity: 1;
+        @apply --starting-style;
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for the CSS.getMatchedStyleForNode command and the rules that mixins apply.</p>
+    <div id="declarations"></div>
+    <div id="nested-style-rule"><div class="child"></div></div>
+    <div id="nested-application"></div>
+    <div id="contents-block"><div class="child"></div></div>
+    <div id="contents-fallback"></div>
+    <div id="cascade-layers"></div>
+    <div id="unknown-mixin"></div>
+    <div id="double-application" class="double-first double-second"></div>
+    <div id="imported-style-sheet"></div>
+    <div id="shadow-host"></div>
+    <div id="inherited"><div class="child"></div></div>
+    <div id="pseudo-element"></div>
+    <div id="contents-fallback-and-block" class="contents-fallback contents-block"></div>
+    <div id="important-in-cascade-layers"></div>
+    <div id="starting-style"></div>
+    <script>
+        document.getElementById("shadow-host").attachShadow({mode: "open"}).innerHTML = `<style>#shadow-tree { @apply --shadow-tree; }</style><div id="shadow-tree"></div>`;
+    </script>
+</body>
+</html>

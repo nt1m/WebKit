@@ -374,9 +374,15 @@ WI.CSSStyleDeclaration = class CSSStyleDeclaration extends WI.Object
         return [];
     }
 
+    // The groupings of where the rule applies, which are where the mixin applications put the rules of mixins.
+    get effectiveGroupings()
+    {
+        return this._ownerRule?.appliedGroupings || this.groupings;
+    }
+
     get isStartingStyle()
     {
-        for (let grouping of this.groupings) {
+        for (let grouping of this.effectiveGroupings) {
             if (grouping.isStartingStyle)
                 return true;
         }

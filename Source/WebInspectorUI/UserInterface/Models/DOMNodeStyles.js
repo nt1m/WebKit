@@ -100,6 +100,17 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return sourceCode.createSourceCodeLocation(line || 0, column || 0);
     }
 
+    // A rule of a mixin is in the place of each @apply or @contents rule that it replaces.
+    static ruleKey(ruleId, replacedRuleIds)
+    {
+        let ruleKey = WI.CSSStyleDeclaration.stringIdForStyleId(ruleId);
+        for (let replacedRuleId of replacedRuleIds || []) {
+            if (ruleKey && replacedRuleId)
+                ruleKey += "@" + WI.CSSStyleDeclaration.stringIdForStyleId(replacedRuleId);
+        }
+        return ruleKey;
+    }
+
     static uniqueOrderedStyles(orderedStyles)
     {
         let uniqueOrderedStyles = [];
@@ -114,7 +125,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
             let ruleId = rule.id;
             if (ruleId) {
-                let ruleKey = rule.stringId;
+                let ruleKey = WI.DOMNodeStyles.ruleKey(ruleId, rule.appliedGroupings?.map((grouping) => grouping.isReplaced ? grouping.id : null));
                 if (seenRuleIds.has(ruleKey))
                     continue;
                 seenRuleIds.add(ruleKey);
@@ -202,7 +213,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         }
 
         let parseRuleMatchArrayPayload = (matchArray, node, inherited, pseudoId) => {
-            let ruleKeyForPayload = (rulePayload) => WI.CSSStyleDeclaration.stringIdForStyleId(rulePayload?.ruleId || rulePayload?.style?.styleId);
+            let ruleKeyForPayload = (rulePayload) => WI.DOMNodeStyles.ruleKey(rulePayload?.ruleId || rulePayload?.style?.styleId, rulePayload?.appliedGroupings?.map((grouping) => grouping.isReplaced ? grouping.ruleId : null));
 
             // The backend reports one RuleMatch per matching selector in cascade order, with only that
             // selector's index in `matchingSelectors`. Aggregate indices per rule so the deduplicated
@@ -673,7 +684,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return new WI.CSSProperty(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange);
     }
 
-    _parseStyleDeclarationPayload(payload, node, inherited, pseudoId, type, rule, matchesNode = true)
+    _parseStyleDeclarationPayload(payload, node, inherited, pseudoId, type, rule, matchesNode = true, {appliedRulesKey} = {})
     {
         if (!payload)
             return null;
@@ -683,6 +694,8 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         var id = payload.styleId;
         var mapKey = WI.CSSStyleDeclaration.stringIdForStyleId(id, {pseudoId, type, node});
+        if (mapKey && appliedRulesKey)
+            mapKey += appliedRulesKey;
 
         let style = rule ? rule.style : null;
         console.assert(matchesNode || style);
@@ -758,6 +771,12 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         var mapKey = WI.CSSStyleDeclaration.stringIdForStyleId(id, {inherited, pseudoId, node});
 
+        // The rules that mixin applications add have the identifiers of the rules they copy, so each place of such a rule is a
+        // rule and a style of its own.
+        let appliedRulesKey = payload.appliedGroupings?.filter((grouping) => grouping.isReplaced).map((grouping) => "@" + WI.CSSStyleDeclaration.stringIdForStyleId(grouping.ruleId)).join("") || "";
+        if (mapKey)
+            mapKey += appliedRulesKey;
+
         // Rules can match multiple times if they have multiple selectors or because of inheritance. We keep a count
         // of occurrences so we have unique rules per occurrence, that way properties will be correctly marked as overridden.
         var occurrence = 0;
@@ -773,7 +792,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         let rule = this._rulesMap.get(mapKey);
 
-        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule);
+        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule, true, {appliedRulesKey});
         if (!style)
             return null;
 
@@ -805,14 +824,16 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             sourceCodeLocation = styleSheet.offsetSourceCodeLocation(sourceCodeLocation);
         }
 
-        // COMPATIBILITY (iOS 13): CSS.CSSRule.groupings did not exist yet.
-        let groupings = (payload.groupings || payload.media || []).map((grouping) => {
+        let parseGroupingPayload = (grouping) => {
             // COMPATIBILITY (macOS 13, iOS 16) CSS.CSSRule.ruleId did not exist yet.
             let ruleId = grouping.ruleId;
 
             let ruleIdForMap = null;
             if (ruleId) {
                 ruleIdForMap = WI.CSSStyleDeclaration.stringIdForStyleId(ruleId);
+                // The rules that replace an @apply or @contents rule aren't in it, unlike the rules of its block.
+                if (grouping.isReplaced)
+                    ruleIdForMap += ":replaced";
 
                 let existingGroupingForRuleId = this._groupingsMap.get(ruleIdForMap);
                 if (existingGroupingForRuleId) {
@@ -844,23 +865,29 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                 id: grouping.ruleId,
                 text: grouping.text,
                 sourceCodeLocation: offsetGroupingSourceCodeLocation,
+                isReplaced: grouping.isReplaced,
             });
 
             if (ruleIdForMap)
                 this._groupingsMap.set(ruleIdForMap, cssGrouping);
 
             return cssGrouping;
-        });
+        };
+
+        // COMPATIBILITY (iOS 13): CSS.CSSRule.groupings did not exist yet.
+        let groupings = (payload.groupings || payload.media || []).map(parseGroupingPayload);
+
+        let appliedGroupings = payload.appliedGroupings?.map(parseGroupingPayload) || null;
 
         if (rule) {
-            rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings);
+            rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings});
             return rule;
         }
 
         if (styleSheet)
             this._trackedStyleSheets.add(styleSheet);
 
-        rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested);
+        rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested, {appliedGroupings});
 
         if (mapKey)
             this._rulesMap.set(mapKey, rule);
@@ -983,8 +1010,8 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             if (!effectiveProperty.important || !property.important || effectiveProperty.ownerStyle.node !== property.ownerStyle.node)
                 return false;
 
-            let effectiveLayers = effectiveProperty.ownerStyle.groupings.filter((grouping) => grouping.isLayer);
-            let propertyLayers = property.ownerStyle.groupings.filter((grouping) => grouping.isLayer);
+            let effectiveLayers = effectiveProperty.ownerStyle.effectiveGroupings.filter((grouping) => grouping.isLayer);
+            let propertyLayers = property.ownerStyle.effectiveGroupings.filter((grouping) => grouping.isLayer);
             return effectiveLayers.length !== propertyLayers.length || effectiveLayers.some((effectiveLayer, i) => effectiveLayer.text !== propertyLayers[i].text);
         }
 

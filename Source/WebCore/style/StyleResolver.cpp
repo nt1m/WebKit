@@ -751,6 +751,7 @@ Vector<MatchedStyleRule> Resolver::pseudoStyleRulesForElement(const Element* ele
         collector.setPseudoElementRequest(*pseudoElementIdentifier);
     collector.setMedium(m_mediaQueryEvaluator);
     collector.setIncludeEmptyRules(rulesToInclude & EmptyCSSRules);
+    collector.setCollectMixinApplications(rulesToInclude & MixinApplications);
 
     if (rulesToInclude & UAAndUserCSSRules) {
         // First we match rules from the user agent sheet.

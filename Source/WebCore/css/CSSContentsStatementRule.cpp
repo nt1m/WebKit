@@ -37,8 +37,9 @@ Ref<CSSContentsStatementRule> CSSContentsStatementRule::create(StyleRuleContents
 
 CSSContentsStatementRule::CSSContentsStatementRule(StyleRuleContents& rule, CSSStyleSheet* parent)
     : CSSRule(parent)
+    , m_contentsRule(rule)
 {
-    ASSERT_UNUSED(rule, !rule.hasFallbackBlock());
+    ASSERT(!rule.hasFallbackBlock());
 }
 
 CSSContentsStatementRule::~CSSContentsStatementRule() = default;
@@ -49,8 +50,9 @@ String CSSContentsStatementRule::cssText() const
     return "@contents;"_s;
 }
 
-void CSSContentsStatementRule::reattach(StyleRuleBase&)
+void CSSContentsStatementRule::reattach(StyleRuleBase& rule)
 {
+    m_contentsRule = downcast<StyleRuleContents>(rule);
 }
 
 } // namespace WebCore

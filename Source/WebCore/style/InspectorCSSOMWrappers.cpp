@@ -29,12 +29,17 @@
 #include "config.h"
 #include "InspectorCSSOMWrappers.h"
 
+#include "CSSApplyBlockRule.h"
+#include "CSSApplyStatementRule.h"
 #include "CSSContainerRule.h"
+#include "CSSContentsBlockRule.h"
+#include "CSSContentsStatementRule.h"
 #include "CSSImportRule.h"
 #include "CSSKeyframesRule.h"
 #include "CSSLayerBlockRule.h"
 #include "CSSLayerStatementRule.h"
 #include "CSSMediaRule.h"
+#include "CSSMixinRule.h"
 #include "CSSNestedDeclarations.h"
 #include "CSSPrimitiveValue.h"
 #include "CSSRule.h"
@@ -45,7 +50,9 @@
 #include "CSSSupportsRule.h"
 #include "Document.h"
 #include "ExtensionStyleSheets.h"
+#include "RuleSet.h"
 #include "StyleRule.h"
+#include "StyleRuleMixin.h"
 #include "StyleScope.h"
 #include "StyleSheetContents.h"
 #include "UserAgentStyle.h"
@@ -104,6 +111,23 @@ void InspectorCSSOMWrappers::collect(ListType* listType)
         }
         case StyleRuleType::Keyframes:
             m_keyframesRuleToCSSOMWrapperMap.add(uncheckedDowncast<CSSKeyframesRule>(*cssRule).keyframesRule(), uncheckedDowncast<CSSKeyframesRule>(*cssRule));
+            break;
+        case StyleRuleType::Mixin:
+            collect(uncheckedDowncast<CSSMixinRule>(cssRule.get()));
+            break;
+        case StyleRuleType::ApplyStatement:
+            m_applyOrContentsRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSApplyStatementRule>(*cssRule).styleRuleApply(), *cssRule);
+            break;
+        case StyleRuleType::ApplyBlock:
+            m_applyOrContentsRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSApplyBlockRule>(*cssRule).styleRuleApply(), *cssRule);
+            collect(uncheckedDowncast<CSSApplyBlockRule>(cssRule.get()));
+            break;
+        case StyleRuleType::ContentsStatement:
+            m_applyOrContentsRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSContentsStatementRule>(*cssRule).styleRuleContents(), *cssRule);
+            break;
+        case StyleRuleType::ContentsBlock:
+            m_applyOrContentsRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSContentsBlockRule>(*cssRule).styleRuleContents(), *cssRule);
+            collect(uncheckedDowncast<CSSContentsBlockRule>(cssRule.get()));
             break;
         default:
             break;
@@ -183,6 +207,24 @@ CSSNestedDeclarations* InspectorCSSOMWrappers::getWrapperForNestedDeclarationsRu
 CSSKeyframesRule* InspectorCSSOMWrappers::getWrapperForKeyframesRuleInSheets(const StyleRuleKeyframes* rule)
 {
     return m_keyframesRuleToCSSOMWrapperMap.get(rule);
+}
+
+auto InspectorCSSOMWrappers::getWrappersForAppliedMixinRuleInSheets(const AppliedMixinRuleOrigin& origin) -> AppliedMixinRuleWrappers
+{
+    RefPtr<CSSRule> rule = getWrapperForStyleRuleInSheets(origin.rule.ptr());
+    if (!rule)
+        rule = getWrapperForNestedDeclarationsRuleInSheets(origin.rule.ptr());
+    if (!rule)
+        return { };
+
+    Vector<Ref<CSSRule>> replacedRules;
+    for (auto& replacedRule : origin.replacedRules) {
+        RefPtr replacedRuleWrapper = m_applyOrContentsRuleToCSSOMWrapperMap.get(replacedRule.ptr());
+        if (!replacedRuleWrapper)
+            return { WTF::move(rule), { } };
+        replacedRules.append(replacedRuleWrapper.releaseNonNull());
+    }
+    return { WTF::move(rule), WTF::move(replacedRules) };
 }
 
 } // namespace WebCore::Style

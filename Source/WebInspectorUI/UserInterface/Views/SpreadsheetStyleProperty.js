@@ -256,7 +256,9 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
             if (shouldShowGoToArrow) {
                 let arrowElement = this._contentElement.appendChild(WI.createGoToArrowButton());
                 arrowElement.addEventListener("click", (event) => {
-                    if (!effectiveProperty || !ownerRule || !event.altKey) {
+                    // The Styles sidebar doesn't show the declarations of mixins in rules of their own.
+                    let isShownInStyles = !ownerRule?.appliedGroupings;
+                    if (!effectiveProperty || !ownerRule || (!event.altKey && isShownInStyles)) {
                         this._delegate.spreadsheetStylePropertyShowProperty?.(this, this._property);
                         return;
                     }
@@ -284,7 +286,8 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         if (this._property.overridden) {
             if (!this._jumpToEffectivePropertyButton && this._delegate && this._delegate.spreadsheetStylePropertySelectByProperty && WI.settings.experimentalEnableStylesJumpToEffective.value) {
                 console.assert(this._property.overridingProperty, this._property);
-                if (this._property.overridingProperty) {
+                // The Styles sidebar doesn't show the declarations of mixins in rules of their own.
+                if (this._property.overridingProperty && !this._property.overridingProperty.ownerStyle?.ownerRule?.appliedGroupings) {
                     this._jumpToEffectivePropertyButton = WI.createGoToArrowButton();
                     this._jumpToEffectivePropertyButton.classList.add("select-effective-property");
                     this._jumpToEffectivePropertyButton.dataset.value = this._property.overridingProperty.rawValue;
