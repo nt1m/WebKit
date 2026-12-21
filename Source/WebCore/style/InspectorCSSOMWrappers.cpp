@@ -99,6 +99,7 @@ void InspectorCSSOMWrappers::collect(ListType* listType)
             collect(uncheckedDowncast<CSSStartingStyleRule>(cssRule.get()));
             break;
         case StyleRuleType::Style:
+        case StyleRuleType::Private:
             m_styleRuleToCSSOMWrapperMap.add(uncheckedDowncast<CSSStyleRule>(*cssRule).styleRule(), uncheckedDowncast<CSSStyleRule>(*cssRule));
 
             // Eagerly collect rules nested in this style rule.

@@ -1,0 +1,38 @@
+
+== Running test suite: CSS.setStyleText.Private
+-- Running test case: CSS.setStyleText.Private.InterleavedDeclarations
+Editing "color: rgb(1, 1, 1)" in []...
+Editing "--a: rgb(2, 2, 2)" in ["private-rule","style-rule"] (private)...
+Editing "--b: rgb(3, 3, 3)" in ["media-rule","private-rule","style-rule"] (private)...
+Editing "--c: rgb(4, 4, 4)" in ["private-rule","style-rule"] (private)...
+Editing "background-color: rgb(5, 5, 5)" in ["style-rule"]...
+
+
+    #target {
+        color: rgb(10, 10, 10);
+        @private {
+            --a: rgb(20, 20, 20);
+            @media (min-width: 0px) {
+                --b: rgb(30, 30, 30);
+            }
+            --c: rgb(40, 40, 40);
+        }
+        background-color: rgb(50, 50, 50);
+    }
+
+
+-- Running test case: CSS.setStyleText.Private.CommentedOut
+
+    #target {
+        color: rgb(10, 10, 10);
+        @private {
+            /* --a: rgb(20, 20, 20); */
+            @media (min-width: 0px) {
+                --b: rgb(30, 30, 30);
+            }
+            --c: rgb(40, 40, 40);
+        }
+        background-color: rgb(55, 55, 55);
+    }
+
+

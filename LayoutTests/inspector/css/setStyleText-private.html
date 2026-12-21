@@ -1,0 +1,84 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<style>
+    #target {
+        color: rgb(1, 1, 1);
+        @private {
+            --a: rgb(2, 2, 2);
+            @media (min-width: 0px) {
+                --b: rgb(3, 3, 3);
+            }
+            --c: rgb(4, 4, 4);
+        }
+        background-color: rgb(5, 5, 5);
+    }
+</style>
+<script>
+function test() {
+    let suite = ProtocolTest.createAsyncSuite("CSS.setStyleText.Private");
+
+    async function authorRulesForSelector(selector) {
+        let {root} = await InspectorProtocol.awaitCommand({method: "DOM.getDocument"});
+        let {nodeId} = await InspectorProtocol.awaitCommand({method: "DOM.querySelector", params: {nodeId: root.nodeId, selector}});
+        let {matchedCSSRules} = await InspectorProtocol.awaitCommand({method: "CSS.getMatchedStylesForNode", params: {nodeId}});
+        return matchedCSSRules.map(({rule}) => rule).filter((rule) => rule.origin === "author");
+    }
+
+    suite.addTestCase({
+        name: "CSS.setStyleText.Private.InterleavedDeclarations",
+        description: "Editing the declarations of a @private rule and of its nested rules should edit them in place.",
+        async test() {
+            let styleSheetId = null;
+            for (let [name, value, newValue] of [
+                ["color", "rgb(1, 1, 1)", "rgb(10, 10, 10)"],
+                ["--a", "rgb(2, 2, 2)", "rgb(20, 20, 20)"],
+                ["--b", "rgb(3, 3, 3)", "rgb(30, 30, 30)"],
+                ["--c", "rgb(4, 4, 4)", "rgb(40, 40, 40)"],
+                ["background-color", "rgb(5, 5, 5)", "rgb(50, 50, 50)"],
+            ]) {
+                let rules = await authorRulesForSelector("#target");
+                let rule = rules.find((rule) => rule.style.cssProperties.some((property) => property.name === name && property.value === value));
+                if (!rule) {
+                    ProtocolTest.fail(`Should find a rule with "${name}: ${value}".`);
+                    continue;
+                }
+
+                let property = rule.style.cssProperties.find((property) => property.name === name);
+                ProtocolTest.log(`Editing "${name}: ${value}" in ${JSON.stringify((rule.groupings || []).map((grouping) => grouping.type))}${property.privateScope ? " (private)" : ""}...`);
+                styleSheetId = rule.style.styleId.styleSheetId;
+                await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: `${name}: ${newValue};`}});
+            }
+
+            let {text} = await InspectorProtocol.awaitCommand({method: "CSS.getStyleSheetText", params: {styleSheetId}});
+            ProtocolTest.log("");
+            ProtocolTest.log(text);
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.setStyleText.Private.CommentedOut",
+        description: "Commenting out the declarations of a @private rule should keep the rules after it editable.",
+        async test() {
+            let rules = await authorRulesForSelector("#target");
+            let privateRule = rules.find((rule) => rule.style.cssProperties.some((property) => property.name === "--a"));
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: privateRule.style.styleId, text: "/* --a: rgb(20, 20, 20); */"}});
+
+            rules = await authorRulesForSelector("#target");
+            let rule = rules.find((rule) => rule.style.cssProperties.some((property) => property.name === "background-color"));
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: "background-color: rgb(55, 55, 55);"}});
+
+            let {text} = await InspectorProtocol.awaitCommand({method: "CSS.getStyleSheetText", params: {styleSheetId: rule.style.styleId.styleSheetId}});
+            ProtocolTest.log(text);
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <div id="target"></div>
+</body>
+</html>

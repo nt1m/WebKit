@@ -72,6 +72,7 @@
 #include "StyleDocumentScope.h"
 #include "StyleProperties.h"
 #include "StylePropertyShorthand.h"
+#include "StylePrivateProperties.h"
 #include "StyleResolver.h"
 #include "StyleRule.h"
 #include "StyleScope.h"
@@ -941,27 +942,35 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(cons
     for (RefPtr host = element.shadowHost(); host; host = host->shadowHost())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*host)));
 
+    // Custom properties with the same name are different properties when one of them is a private property.
+    InspectorStyle::PrivateScopes privateScopes;
+    if (RefPtr propertiesWithHiddenNames = matchedRule.propertiesWithHiddenNames)
+        privateScopes = Style::privateScopeKeys(*propertiesWithHiddenNames);
+    auto* privateScopesIfAny = privateScopes.isEmpty() ? nullptr : &privateScopes;
+
     if (auto& origin = matchedRule.appliedMixinRuleOrigin) {
         auto [rule, replacedRules] = styleResolver.inspectorCSSOMWrappers().getWrappersForAppliedMixinRuleInSheets(*origin);
         if (!rule)
             return nullptr;
         ASSERT(rule->parentStyleSheet());
-        return protect(bindStyleSheet(protect(rule->parentStyleSheet())))->buildObjectForAppliedMixinRule(*rule, replacedRules);
+        return protect(bindStyleSheet(protect(rule->parentStyleSheet())))->buildObjectForAppliedMixinRule(*rule, replacedRules, privateScopesIfAny);
     }
 
-    if (RefPtr cssomWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(matchedRule.rule.ptr()))
-        return buildObjectForRule(cssomWrapper.get());
+    RefPtr<CSSRule> rule = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(matchedRule.rule.ptr());
+    if (!rule)
+        rule = styleResolver.inspectorCSSOMWrappers().getWrapperForNestedDeclarationsRuleInSheets(matchedRule.rule.ptr());
+    if (!rule)
+        return nullptr;
 
-    RefPtr nestedDeclarationsWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForNestedDeclarationsRuleInSheets(matchedRule.rule.ptr());
-    return buildObjectForRule(nestedDeclarationsWrapper.get());
+    return buildObjectForRule(rule.get(), privateScopesIfAny);
 }
 
-RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(CSSRule* rule)
+RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(CSSRule* rule, const InspectorStyle::PrivateScopes* privateScopes)
 {
     if (!rule)
         return nullptr;
     ASSERT(rule->parentStyleSheet());
-    return protect(bindStyleSheet(protect(rule->parentStyleSheet())))->buildObjectForRule(protect(rule));
+    return protect(bindStyleSheet(protect(rule->parentStyleSheet())))->buildObjectForRule(protect(rule), privateScopes);
 }
 
 Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> FrameCSSAgent::buildArrayForMatchedRuleList(const Vector<Style::MatchedStyleRule>& matchedRules, Style::Resolver& styleResolver, Element& element)

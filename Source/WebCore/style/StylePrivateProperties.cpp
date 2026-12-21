@@ -87,7 +87,32 @@ PrivatePropertyNames privatePropertyNames(const Vector<Ref<StyleRuleBase>>& rule
 // The CSSOM doesn't take the custom property names starting with U+0000, which the CSS tokenizer replaces.
 AtomString makeHiddenPrivatePropertyName(StringView privateScopeKey, const AtomString& name)
 {
+    ASSERT(!privateScopeKey.contains('-'));
     return makeAtomString("--"_s, char16_t { 0 }, privateScopeKey, name);
+}
+
+// The keys are numbers separated by dots, and the names start with "--".
+std::optional<HiddenPrivatePropertyName> parseHiddenPrivatePropertyName(StringView hiddenName)
+{
+    if (!hiddenName.startsWith("--"_s) || hiddenName.length() < 3 || hiddenName[2])
+        return std::nullopt;
+    auto nameStart = hiddenName.find("--"_s, 3);
+    if (nameStart == notFound)
+        return std::nullopt;
+    return HiddenPrivatePropertyName { hiddenName.substring(3, nameStart - 3), hiddenName.substring(nameStart) };
+}
+
+HashMap<AtomString, WTF::String> privateScopeKeys(const StyleProperties& propertiesWithHiddenNames)
+{
+    HashMap<AtomString, WTF::String> keys;
+    for (auto property : propertiesWithHiddenNames) {
+        RefPtr value = dynamicDowncast<CSSCustomPropertyValue>(property.value());
+        if (!value)
+            continue;
+        if (auto hiddenName = parseHiddenPrivatePropertyName(value->name()))
+            keys.add(hiddenName->name.toAtomString(), hiddenName->privateScopeKey.toString());
+    }
+    return keys;
 }
 
 // Renames the custom properties that the arbitrary substitution functions refer to: the first argument of var() and inherit(),

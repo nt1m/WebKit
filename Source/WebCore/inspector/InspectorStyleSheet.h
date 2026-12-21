@@ -165,7 +165,8 @@ public:
     ~InspectorStyle();
 
     CSSStyleDeclaration& cssStyle() const LIFETIME_BOUND { return m_style.get(); }
-    Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle();
+    using PrivateScopes = HashMap<AtomString, String>;
+    Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle(const PrivateScopes* = nullptr);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSComputedStyleProperty>> buildArrayForComputedStyle();
 
     ExceptionOr<String> text();
@@ -174,7 +175,7 @@ private:
     InspectorStyle(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&&, InspectorStyleSheet* parentStyleSheet);
 
     Vector<InspectorStyleProperty> collectProperties(bool includeAll);
-    Ref<Inspector::Protocol::CSS::CSSStyle> styleWithProperties();
+    Ref<Inspector::Protocol::CSS::CSSStyle> styleWithProperties(const PrivateScopes*);
     RefPtr<CSSRuleSourceData> extractSourceData() const;
     String shorthandValue(const String& shorthandProperty) const;
     String shorthandPriority(const String& shorthandProperty) const;
@@ -214,11 +215,11 @@ public:
     CSSRule* ruleForId(const InspectorCSSId&) const;
     RefPtr<Inspector::Protocol::CSS::CSSStyleSheetBody> buildObjectForStyleSheet();
     RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> buildObjectForStyleSheetInfo();
-    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*);
-    Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle(CSSStyleDeclaration*);
+    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*, const InspectorStyle::PrivateScopes* = nullptr);
+    Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle(CSSStyleDeclaration*, const InspectorStyle::PrivateScopes* = nullptr);
     RefPtr<Inspector::Protocol::CSS::Grouping> buildObjectForGrouping(CSSRule*);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupings(CSSRule&);
-    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForAppliedMixinRule(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules);
+    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForAppliedMixinRule(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules, const InspectorStyle::PrivateScopes* = nullptr);
 
     virtual ExceptionOr<void> setRuleStyleText(const InspectorCSSId&, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText);
 

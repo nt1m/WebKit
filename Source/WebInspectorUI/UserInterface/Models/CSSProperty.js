@@ -25,7 +25,7 @@
 
 WI.CSSProperty = class CSSProperty extends WI.Object
 {
-    constructor(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange)
+    constructor(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope)
     {
         WI.CSSProperty._initializePropertyNameCounts();
 
@@ -39,7 +39,7 @@ WI.CSSProperty = class CSSProperty extends WI.Object
         this._isUpdatingText = false;
         this._isNewProperty = false;
 
-        this.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, true);
+        this.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope, true);
     }
 
     // Static
@@ -189,7 +189,7 @@ WI.CSSProperty = class CSSProperty extends WI.Object
         this._index = index;
     }
 
-    update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, dontFireEvents)
+    update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope, dontFireEvents)
     {
         // Locked CSSProperty can still be updated from the back-end when the text matches.
         // We need to do this to keep attributes such as valid and overridden up to date.
@@ -210,7 +210,8 @@ WI.CSSProperty = class CSSProperty extends WI.Object
 
         if (!dontFireEvents) {
             changed = this._name !== name || this._rawValue !== value || this._priority !== priority ||
-                this._enabled !== enabled || this._implicit !== implicit || this._anonymous !== anonymous || this._valid !== valid;
+                this._enabled !== enabled || this._implicit !== implicit || this._anonymous !== anonymous || this._valid !== valid ||
+                this._privateScope !== (privateScope || null);
         }
 
         // Use the setter for overridden if we want to fire events since the
@@ -234,6 +235,7 @@ WI.CSSProperty = class CSSProperty extends WI.Object
         this._valid = valid;
         this._isVariable = WI.CSSProperty.isVariable(name);
         this._styleSheetTextRange = styleSheetTextRange || null;
+        this._privateScope = privateScope || null;
 
         this._rawValueNewlineIndent = "";
         if (this._rawValue) {
@@ -464,6 +466,15 @@ WI.CSSProperty = class CSSProperty extends WI.Object
     get inherited() { return this._inherited; }
     get valid() { return this._valid; }
     get isVariable() { return this._isVariable; }
+    get privateScope() { return this._privateScope; }
+
+    get cascadeName()
+    {
+        // Custom properties with the same name are different properties when one of them is a private property.
+        if (this._privateScope)
+            return this._privateScope + " " + this.canonicalName;
+        return this.canonicalName;
+    }
     get styleSheetTextRange() { return this._styleSheetTextRange; }
 
     get initialState()
@@ -574,7 +585,8 @@ WI.CSSProperty = class CSSProperty extends WI.Object
             this._implicit,
             this._anonymous,
             this._valid,
-            this._styleSheetTextRange);
+            this._styleSheetTextRange,
+            this._privateScope);
 
         cssProperty.ownerStyle = this._ownerStyle;
 

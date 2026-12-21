@@ -1,0 +1,112 @@
+Tests for the CSS.getMatchedStyleForNode command and @private rules.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.PrivateGrouping
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.PrivateRule
+PASS: Should have 3 authored rule(s).
+- Testing rule with "color: var(--x); --y: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "color: var(--x); --y: green;".
+PASS: Rule should have groupings ["style-rule \"#private-rule\""].
+- Testing rule with "--x: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings ["private-rule","style-rule \"#private-rule\""].
+- Testing rule with ""
+PASS: Selector text should be "#private-rule".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "".
+PASS: Rule should have groupings [].
+PASS: The custom property of the @private rule should be private.
+PASS: The other custom property should not be private.
+PASS: The @private rule should not be editable.
+
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.NestedGroupRule
+PASS: Should have 3 authored rule(s).
+- Testing rule with "--z: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--z: green;".
+PASS: Rule should have groupings ["media-rule \"(min-width: 0px)\"","private-rule","style-rule \"#nested-group-rule\""].
+- Testing rule with "--x: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings ["private-rule","style-rule \"#nested-group-rule\""].
+- Testing rule with ""
+PASS: Selector text should be "#nested-group-rule".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "".
+PASS: Rule should have groupings [].
+PASS: The private properties of the rule should have the same private scope.
+
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.SamePrivateScope
+PASS: Should have 3 authored rule(s).
+- Testing rule with "--x: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings ["style-rule \"#same-private-scope\""].
+- Testing rule with "--x: red;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: red;".
+PASS: Rule should have groupings ["private-rule","style-rule \"#same-private-scope\""].
+- Testing rule with ""
+PASS: Selector text should be "#same-private-scope".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "".
+PASS: Rule should have groupings [].
+PASS: The declaration outside of the @private rule should be private.
+PASS: The declaration of the @private rule should be overridden.
+PASS: The declaration outside of the @private rule should not be overridden.
+
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.PrivateAndPublic
+PASS: Should have 3 authored rule(s).
+- Testing rule with "--x: green;"
+PASS: Selector text should be ".public".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings [].
+- Testing rule with "--x: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings ["private-rule","style-rule \".private\""].
+- Testing rule with ""
+PASS: Selector text should be ".private".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "".
+PASS: Rule should have groupings [].
+PASS: The public custom property should not be private.
+PASS: The private property should be private.
+PASS: The public custom property should not be overridden.
+PASS: The private property should not be overridden.
+PASS: The public custom property should be the effective one.
+
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.Mixin
+PASS: Should have 3 authored rule(s).
+- Testing rule with "color: var(--x);"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "color: var(--x);".
+PASS: Rule should have groupings ["mixin-rule \"--with-private\"","apply-rule \"--with-private\" (replaced)","style-rule \"#mixin\""].
+- Testing rule with "--x: green;"
+PASS: Selector text should be "".
+PASS: Rule should be an implicitly nested rule.
+PASS: Rule should have "--x: green;".
+PASS: Rule should have groupings ["private-rule","mixin-rule \"--with-private\"","apply-rule \"--with-private\" (replaced)","style-rule \"#mixin\""].
+- Testing rule with ""
+PASS: Selector text should be "#mixin".
+PASS: Rule should not be an implicitly nested rule.
+PASS: Rule should have "".
+PASS: Rule should have groupings [].
+PASS: The custom property of the @private rule of the mixin should be private.
+
+-- Running test case: CSS.getMatchedStyleForNode.PrivateGrouping.MixinAppliedTwice
+PASS: Both applications of the mixin should have their private property.
+PASS: The private properties should be in different private scopes.
+PASS: Neither private property should be overridden.
+

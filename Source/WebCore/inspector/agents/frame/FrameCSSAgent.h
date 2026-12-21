@@ -134,7 +134,7 @@ private:
     InspectorStyleSheetForInlineStyle& asInspectorStyleSheet(StyledElement&);
     RefPtr<Inspector::Protocol::CSS::CSSStyle> buildObjectForAttributesStyle(StyledElement&);
     RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(const Style::MatchedStyleRule&, Style::Resolver&, Element&);
-    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*);
+    RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*, const InspectorStyle::PrivateScopes* = nullptr);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> buildArrayForMatchedRuleList(const Vector<Style::MatchedStyleRule>&, Style::Resolver&, Element&);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> buildArrayForKeyframes(Element&, const Style::ComputedStyle&);
     void collectAllStyleSheets(Vector<InspectorStyleSheet*>&);

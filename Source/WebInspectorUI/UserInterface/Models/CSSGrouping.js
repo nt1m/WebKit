@@ -62,6 +62,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
         case WI.CSSGrouping.Type.MixinRule:
         case WI.CSSGrouping.Type.ApplyRule:
         case WI.CSSGrouping.Type.ContentsRule:
+        case WI.CSSGrouping.Type.PrivateRule:
             return false;
         }
 
@@ -169,6 +170,9 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         case WI.CSSGrouping.Type.ContentsRule:
             return "@contents";
+
+        case WI.CSSGrouping.Type.PrivateRule:
+            return "@private";
         }
 
         console.assert(this._type === WI.CSSGrouping.Type.StyleRule, this._type);
@@ -192,6 +196,7 @@ WI.CSSGrouping.Type = {
     MixinRule: "mixin-rule",
     ApplyRule: "apply-rule",
     ContentsRule: "contents-rule",
+    PrivateRule: "private-rule",
 };
 
 WI.CSSGrouping.Event = {

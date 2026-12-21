@@ -307,6 +307,10 @@ WI.ComputedStyleDetailsPanel = class ComputedStyleDetailsPanel extends WI.StyleD
         let result = new Map();
         for (let rule of orderedDeclarations) {
             for (let property of rule.properties) {
+                // The computed style doesn't have the private properties.
+                if (property.privateScope)
+                    continue;
+
                 let properties = result.get(property.name);
                 if (!properties) {
                     properties = [];

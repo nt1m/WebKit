@@ -51,6 +51,8 @@ struct MatchedStyleRule {
     Ref<const StyleRule> rule;
     unsigned selectorListIndex { 0 };
     std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOrigin { };
+    // The declarations with the hidden names of the private properties, for the rules that have some.
+    RefPtr<const StyleProperties> propertiesWithHiddenNames { };
 };
 
 class ElementRuleCollector {

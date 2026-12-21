@@ -508,6 +508,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
     effectivePropertyForName(name)
     {
+        // FIXME: In the scope of a private property, var() refers to the private property, which this doesn't return.
         let property = this._propertyNameToEffectivePropertyMap[name];
         if (property)
             return property;
@@ -621,6 +622,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         var implicit = payload.implicit || false;
         var anonymous = false;
         var valid = "parsedOk" in payload ? payload.parsedOk : true;
+        let privateScope = payload.privateScope || null;
 
         switch (payload.status || "style") {
         case "active":
@@ -664,7 +666,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             // FIXME: This could be smarter by ignoring index and just go by name. However, that gets
             // tricky for rules that have more than one property with the same name.
             if (property && property.name === name && (property.index === index || (isNaN(property.index) && isNaN(index)))) {
-                property.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange);
+                property.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope);
                 return property;
             }
 
@@ -675,13 +677,13 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                 var pendingProperty = pendingProperties[i];
                 if (pendingProperty.name === name && isNaN(pendingProperty.index)) {
                     pendingProperty.index = index;
-                    pendingProperty.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange);
+                    pendingProperty.update(text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope);
                     return pendingProperty;
                 }
             }
         }
 
-        return new WI.CSSProperty(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange);
+        return new WI.CSSProperty(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope);
     }
 
     _parseStyleDeclarationPayload(payload, node, inherited, pseudoId, type, rule, matchesNode = true, {appliedRulesKey} = {})
@@ -1031,7 +1033,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                     continue;
                 }
 
-                var canonicalName = property.canonicalName;
+                var canonicalName = property.cascadeName;
                 if (canonicalName in propertyNameToEffectiveProperty) {
                     var effectiveProperty = propertyNameToEffectiveProperty[canonicalName];
 
@@ -1212,7 +1214,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
     _isPropertyFoundInMatchingRules(propertyName)
     {
         return this._orderedStyles.some((style) => {
-            return style.enabledProperties.some((property) => property.name === propertyName);
+            return style.enabledProperties.some((property) => property.name === propertyName && !property.privateScope);
         });
     }
 };

@@ -54,6 +54,15 @@ PrivatePropertyNames privatePropertyNames(const Vector<Ref<StyleRuleBase>>&);
 // property, so the same rules always give the same names.
 AtomString makeHiddenPrivatePropertyName(StringView privateScopeKey, const AtomString& name);
 
+struct HiddenPrivatePropertyName {
+    StringView privateScopeKey;
+    StringView name;
+};
+std::optional<HiddenPrivatePropertyName> parseHiddenPrivatePropertyName(StringView);
+
+// For Web Inspector, the keys of the private scopes of the private properties that declarations with hidden names declare, by name.
+HashMap<AtomString, WTF::String> privateScopeKeys(const StyleProperties& propertiesWithHiddenNames);
+
 // The private property names visible in a rule, mapped to their hidden names.
 using HiddenPrivatePropertyNames = HashMap<AtomString, AtomString>;
 

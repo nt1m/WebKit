@@ -42,6 +42,7 @@
 #include "CSSParser.h"
 #include "CSSParserEnum.h"
 #include "CSSParserObserver.h"
+#include "CSSPrivateRule.h"
 #include "CSSPropertyNames.h"
 #include "CSSPropertyParser.h"
 #include "CSSPropertyParserConsumer+Animations.h"
@@ -117,6 +118,7 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::Mixin:
     case StyleRuleType::ApplyBlock:
     case StyleRuleType::ContentsBlock:
+    case StyleRuleType::Private:
         // These rules MUST be handled by the following methods in order to provide functionality in
         // and avoid mismatched lists of source data and CSSOM wrappers:
         // - `isValidRuleHeaderText`, unless their header text isn't editable, like for @mixin, @apply and @contents
@@ -151,8 +153,6 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::EnvironmentMap:
     case StyleRuleType::Function:
     case StyleRuleType::FunctionDeclarations:
-    // FIXME: Support @private in Web Inspector.
-    case StyleRuleType::Private:
         // These rule types do not contain rules that apply directly to an element (i.e. these rules should not appear
         // in the Styles details sidebar of the Elements tab in Web Inspector).
         return RuleFlatteningStrategy::Ignore;
@@ -265,6 +265,8 @@ NODELETE static std::optional<Inspector::Protocol::CSS::Grouping::Type> protocol
     case StyleRuleType::ContentsStatement:
     case StyleRuleType::ContentsBlock:
         return Inspector::Protocol::CSS::Grouping::Type::ContentsRule;
+    case StyleRuleType::Private:
+        return Inspector::Protocol::CSS::Grouping::Type::PrivateRule;
     default:
         return std::nullopt;
     }
@@ -411,13 +413,16 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
     // match this structure by creating one inferred entry per contiguous block of properties,
     // inserted after the child rule each block follows. Properties before the first child rule stay with
     // the parent rule's own styleSourceData.
+    // A @private rule has its own declarations, like a style rule.
+    bool hasOwnDeclarations = rule->type == StyleRuleType::Style || rule->type == StyleRuleType::Private;
+
     // A mixin body is parsed like the body of a style rule, and the contents blocks of @apply and @contents rules are nested
     // declarations rules, so their declarations are in nested declarations rules too.
     bool shouldCreateInferredRules = rule->containsImplicitlyNestedProperties || rule->type == StyleRuleType::Mixin || rule->type == StyleRuleType::ApplyBlock || rule->type == StyleRuleType::ContentsBlock;
     if (!shouldCreateInferredRules && rule->styleSourceData && rule->styleSourceData->propertyData.size()) {
-        if (rule->type == StyleRuleType::Style && !rule->childRules.isEmpty()) {
+        if (hasOwnDeclarations && !rule->childRules.isEmpty()) {
             shouldCreateInferredRules = true;
-        } else if (rule->type != StyleRuleType::Style) {
+        } else if (!hasOwnDeclarations) {
             // When commenting out all properties nested directly under a grouping rule, the CSS parser
             // does not create a StyleRuleNestedDeclarations. We need to create an inferred entry to
             // keep alignment with the CSSNestedDeclarations CSSOM wrapper that still exists from before the toggle.
@@ -446,7 +451,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
             // Rule with child rules. Properties may be interleaved with child rules, producing
             // multiple CSSNestedDeclarations in the CSSOM. Group properties by their position
             // relative to child rules and create one inferred entry per gap.
-            bool isStyleRule = (rule->type == StyleRuleType::Style);
+            bool isStyleRule = hasOwnDeclarations;
             unsigned bodyStart = rule->ruleBodyRange.start;
 
             Vector<unsigned> childStarts(ReserveCapacityTag { }, rule->childRules.size());
@@ -851,8 +856,9 @@ void InspectorStyleSheet::appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS
 
     while (parentRule) {
         // The rule for which we are building groupings should not be included in the array of groupings, otherwise
-        // every CSSStyleRule will have itself as its first grouping.
-        if (parentRule.get() != &rule) {
+        // every CSSStyleRule will have itself as its first grouping. A @private rule has no selector, so it is the
+        // grouping of its own declarations.
+        if (parentRule.get() != &rule || is<CSSPrivateRule>(rule)) {
             if (parentRule == outerAncestor)
                 return;
 
@@ -925,9 +931,9 @@ void InspectorStyleSheet::appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS
 
 // The rules that mixin applications add are copies, which Web Inspector shows as the rules they copy, with the groupings of where
 // the mixin applications put them.
-RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForAppliedMixinRule(CSSRule& rule, const Vector<Ref<CSSRule>>& replacedRules)
+RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForAppliedMixinRule(CSSRule& rule, const Vector<Ref<CSSRule>>& replacedRules, const InspectorStyle::PrivateScopes* privateScopes)
 {
-    auto result = buildObjectForRule(&rule);
+    auto result = buildObjectForRule(&rule, privateScopes);
     if (!result)
         return nullptr;
     if (auto appliedGroupingsPayload = buildArrayForGroupingsInMixinApplications(rule, replacedRules))
@@ -996,9 +1002,9 @@ InspectorStyle::InspectorStyle(const InspectorCSSId& styleId, Ref<CSSStyleDeclar
 
 InspectorStyle::~InspectorStyle() = default;
 
-Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::buildObjectForStyle()
+Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::buildObjectForStyle(const PrivateScopes* privateScopes)
 {
-    auto result = styleWithProperties();
+    auto result = styleWithProperties(privateScopes);
     if (auto styleId = m_styleId.asProtocolValue<Inspector::Protocol::CSS::CSSStyleId>())
         result->setStyleId(styleId.releaseNonNull());
 
@@ -1095,7 +1101,7 @@ Vector<InspectorStyleProperty> InspectorStyle::collectProperties(bool includeAll
     return result;
 }
 
-Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
+Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties(const PrivateScopes* privateScopes)
 {
     auto properties = collectProperties(false);
 
@@ -1119,6 +1125,11 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
             .setName(lowercasePropertyName(name))
             .setValue(propertyEntry.value)
             .release();
+
+        if (privateScopes) {
+            if (auto privateScope = privateScopes->get(AtomString { name }); !privateScope.isNull())
+                property->setPrivateScope(privateScope);
+        }
 
         propertiesObject->addItem(property.copyRef());
 
@@ -1679,7 +1690,11 @@ RefPtr<Inspector::Protocol::CSS::SelectorList> InspectorStyleSheet::buildObjectF
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>> selectors;
     String text;
 
-    if (RefPtr styleRule = dynamicDowncast<CSSStyleRule>(rule)) {
+    if (is<CSSPrivateRule>(*rule)) {
+        text = emptyString();
+
+        selectors = JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>::create();
+    } else if (RefPtr styleRule = dynamicDowncast<CSSStyleRule>(rule)) {
         // This intentionally does not rely on the source data to avoid catching anything before the '{'.
         text = styleRule->selectorText();
 
@@ -1727,7 +1742,7 @@ static CSSStyleDeclaration* styleForRule(CSSRule* rule)
     return nullptr;
 }
 
-RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRule(CSSRule* rule)
+RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRule(CSSRule* rule, const InspectorStyle::PrivateScopes* privateScopes)
 {
     if (!rule)
         return nullptr;
@@ -1749,7 +1764,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
         .setSelectorList(selectorList.releaseNonNull())
         .setSourceLine(endingLine)
         .setOrigin(m_origin)
-        .setStyle(buildObjectForStyle(protect(style)))
+        .setStyle(buildObjectForStyle(protect(style), privateScopes))
         .release();
 
     if (m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::Author || m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::User)
@@ -1764,7 +1779,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
     if (groupingsPayload->length())
         result->setGroupings(WTF::move(groupingsPayload));
 
-    if (is<CSSNestedDeclarations>(*rule))
+    if (is<CSSNestedDeclarations>(*rule) || is<CSSPrivateRule>(*rule))
         result->setIsImplicitlyNested(true);
     else if (auto sourceData = ruleSourceDataFor(rule))
         result->setIsImplicitlyNested(sourceData->isImplicitlyNested);
@@ -1772,7 +1787,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
     return result;
 }
 
-Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle(CSSStyleDeclaration* style)
+Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle(CSSStyleDeclaration* style, const InspectorStyle::PrivateScopes* privateScopes)
 {
     RefPtr<CSSRuleSourceData> sourceData;
     if (ensureParsedDataReady())
@@ -1788,7 +1803,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle
 
     RefPtr<InspectorStyle> inspectorStyle = inspectorStyleForId(id);
 
-    auto result = inspectorStyle->buildObjectForStyle();
+    auto result = inspectorStyle->buildObjectForStyle(privateScopes);
 
     // Style text cannot be retrieved without stylesheet, so set cssText here.
     if (sourceData) {

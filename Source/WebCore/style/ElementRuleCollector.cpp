@@ -352,6 +352,7 @@ void ElementRuleCollector::transferMatchedRules(DeclarationOrigin declarationOri
                 protect(ruleData.styleRule()),
                 ruleData.selectorListIndex(),
                 m_shouldCollectMixinApplications ? m_appliedMixinRuleOrigins.getOptional(&ruleData) : std::nullopt,
+                ruleData.hasPropertiesWithHiddenNames() ? m_propertiesWithHiddenNames.get(&ruleData) : nullptr,
             });
             continue;
         }

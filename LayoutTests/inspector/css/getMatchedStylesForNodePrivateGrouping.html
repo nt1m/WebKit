@@ -1,0 +1,291 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.getMatchedStyleForNode.PrivateGrouping");
+
+    function expectRule(rule, {selectorText, isImplicitlyNested, propertyText, groupings})
+    {
+        InspectorTest.log(`- Testing rule with "${propertyText}"`);
+
+        InspectorTest.expectEqual(rule.selectorText, selectorText, `Selector text should be "${selectorText}".`);
+        InspectorTest.expectEqual(rule.isImplicitlyNested, isImplicitlyNested || false, `Rule should${isImplicitlyNested ? " " : " not "}be an implicitly nested rule.`);
+        InspectorTest.expectEqual(rule.style.enabledProperties.map((property) => property.text).join(" "), propertyText, `Rule should have "${propertyText}".`);
+
+        let actualGroupings = (rule.appliedGroupings || rule.groupings).map((grouping) => {
+            let description = grouping.text ? `${grouping.type} "${grouping.text}"` : grouping.type;
+            if (grouping.isReplaced)
+                description += " (replaced)";
+            return description;
+        });
+        let expectedGroupings = groupings || [];
+        InspectorTest.expectShallowEqual(actualGroupings, expectedGroupings, `Rule should have groupings ${JSON.stringify(expectedGroupings)}.`);
+    }
+
+    function propertyWithText(rules, text)
+    {
+        for (let rule of rules) {
+            let property = rule.style.enabledProperties.find((property) => property.text === text);
+            if (property)
+                return property;
+        }
+        InspectorTest.fail(`Should find "${text}".`);
+        return null;
+    }
+
+    function addTestCase({name, description, selector, expectedRules, handler})
+    {
+        suite.addTestCase({
+            name: "CSS.getMatchedStyleForNode.PrivateGrouping." + name,
+            description,
+            async test() {
+                let documentNode = await WI.domManager.requestDocument();
+                let nodeId = await documentNode.querySelector(selector);
+                let domNode = WI.domManager.nodeForId(nodeId);
+                InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+                let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+                await domNodeStyles.refresh();
+
+                let authoredRules = domNodeStyles.matchedRules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author);
+                InspectorTest.expectEqual(authoredRules.length, expectedRules.length, `Should have ${expectedRules.length} authored rule(s).`);
+                for (let i = 0; i < Math.min(authoredRules.length, expectedRules.length); ++i)
+                    expectRule(authoredRules[i], expectedRules[i]);
+
+                handler?.(domNodeStyles, authoredRules);
+            },
+        });
+    }
+
+    addTestCase({
+        name: "PrivateRule",
+        description: "A @private rule should be the grouping of its declarations.",
+        selector: "#private-rule",
+        expectedRules: [
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "color: var(--x); --y: green;",
+                groupings: ["style-rule \"#private-rule\""],
+            },
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: green;",
+                groupings: ["private-rule", "style-rule \"#private-rule\""],
+            },
+            {
+                selectorText: "#private-rule",
+                propertyText: "",
+            },
+        ],
+        handler(domNodeStyles, rules) {
+            InspectorTest.expectThat(propertyWithText(rules, "--x: green;").privateScope, "The custom property of the @private rule should be private.");
+            InspectorTest.expectNull(propertyWithText(rules, "--y: green;").privateScope, "The other custom property should not be private.");
+            InspectorTest.expectFalse(rules[1].groupings[0].editable, "The @private rule should not be editable.");
+        },
+    });
+
+    addTestCase({
+        name: "NestedGroupRule",
+        description: "The rules in a @private rule should have it as a grouping.",
+        selector: "#nested-group-rule",
+        expectedRules: [
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--z: green;",
+                groupings: ["media-rule \"(min-width: 0px)\"", "private-rule", "style-rule \"#nested-group-rule\""],
+            },
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: green;",
+                groupings: ["private-rule", "style-rule \"#nested-group-rule\""],
+            },
+            {
+                selectorText: "#nested-group-rule",
+                propertyText: "",
+            },
+        ],
+        handler(domNodeStyles, rules) {
+            InspectorTest.expectEqual(propertyWithText(rules, "--z: green;").privateScope, propertyWithText(rules, "--x: green;").privateScope, "The private properties of the rule should have the same private scope.");
+        },
+    });
+
+    addTestCase({
+        name: "SamePrivateScope",
+        description: "The declarations of a private property in its scope should override each other.",
+        selector: "#same-private-scope",
+        expectedRules: [
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: green;",
+                groupings: ["style-rule \"#same-private-scope\""],
+            },
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: red;",
+                groupings: ["private-rule", "style-rule \"#same-private-scope\""],
+            },
+            {
+                selectorText: "#same-private-scope",
+                propertyText: "",
+            },
+        ],
+        handler(domNodeStyles, rules) {
+            let declaration = propertyWithText(rules, "--x: green;");
+            InspectorTest.expectThat(declaration.privateScope, "The declaration outside of the @private rule should be private.");
+            InspectorTest.expectThat(propertyWithText(rules, "--x: red;").overridden, "The declaration of the @private rule should be overridden.");
+            InspectorTest.expectFalse(declaration.overridden, "The declaration outside of the @private rule should not be overridden.");
+        },
+    });
+
+    addTestCase({
+        name: "PrivateAndPublic",
+        description: "A private property and a public custom property with the same name should not override each other.",
+        selector: "#private-and-public",
+        expectedRules: [
+            {
+                selectorText: ".public",
+                propertyText: "--x: green;",
+            },
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: green;",
+                groupings: ["private-rule", "style-rule \".private\""],
+            },
+            {
+                selectorText: ".private",
+                propertyText: "",
+            },
+        ],
+        handler(domNodeStyles, rules) {
+            let publicDeclaration = rules[0].style.propertyForName("--x");
+            let privateDeclaration = rules[1].style.propertyForName("--x");
+            InspectorTest.expectNull(publicDeclaration.privateScope, "The public custom property should not be private.");
+            InspectorTest.expectThat(privateDeclaration.privateScope, "The private property should be private.");
+            InspectorTest.expectFalse(publicDeclaration.overridden, "The public custom property should not be overridden.");
+            InspectorTest.expectFalse(privateDeclaration.overridden, "The private property should not be overridden.");
+            InspectorTest.expectEqual(domNodeStyles.effectivePropertyForName("--x"), publicDeclaration, "The public custom property should be the effective one.");
+        },
+    });
+
+    addTestCase({
+        name: "Mixin",
+        description: "A @private rule of a mixin should be where the @apply rule is.",
+        selector: "#mixin",
+        expectedRules: [
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "color: var(--x);",
+                groupings: ["mixin-rule \"--with-private\"", "apply-rule \"--with-private\" (replaced)", "style-rule \"#mixin\""],
+            },
+            {
+                selectorText: "",
+                isImplicitlyNested: true,
+                propertyText: "--x: green;",
+                groupings: ["private-rule", "mixin-rule \"--with-private\"", "apply-rule \"--with-private\" (replaced)", "style-rule \"#mixin\""],
+            },
+            {
+                selectorText: "#mixin",
+                propertyText: "",
+            },
+        ],
+        handler(domNodeStyles, rules) {
+            InspectorTest.expectThat(propertyWithText(rules, "--x: green;").privateScope, "The custom property of the @private rule of the mixin should be private.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStyleForNode.PrivateGrouping.MixinAppliedTwice",
+        description: "The private properties of a mixin applied twice should be in different private scopes.",
+        async test() {
+            let documentNode = await WI.domManager.requestDocument();
+            let domNode = WI.domManager.nodeForId(await documentNode.querySelector("#mixin-applied-twice"));
+            let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+            await domNodeStyles.refresh();
+
+            let declarations = domNodeStyles.uniqueOrderedStyles.filter((style) => style.ownerRule?.appliedGroupings).map((style) => style.propertyForName("--x")).filter((declaration) => declaration);
+            InspectorTest.expectEqual(declarations.length, 2, "Both applications of the mixin should have their private property.");
+            InspectorTest.expectNotEqual(declarations[0].privateScope, declarations[1].privateScope, "The private properties should be in different private scopes.");
+            InspectorTest.expectFalse(declarations.some((declaration) => declaration.overridden), "Neither private property should be overridden.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    #private-rule {
+        @private {
+            --x: green;
+        }
+        color: var(--x);
+        --y: green;
+    }
+
+    #nested-group-rule {
+        @private {
+            --x: green;
+            @media (min-width: 0px) {
+                --z: green;
+            }
+        }
+    }
+
+    #same-private-scope {
+        @private {
+            --x: red;
+        }
+        --x: green;
+    }
+
+    .private {
+        @private {
+            --x: green;
+        }
+    }
+
+    .public {
+        --x: green;
+    }
+
+    @mixin --with-private {
+        @private {
+            --x: green;
+        }
+        color: var(--x);
+    }
+
+    #mixin {
+        @apply --with-private;
+    }
+
+    .applying-first {
+        @apply --with-private;
+    }
+
+    .applying-second {
+        @apply --with-private;
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for the CSS.getMatchedStyleForNode command and @private rules.</p>
+    <div id="private-rule"></div>
+    <div id="nested-group-rule"></div>
+    <div id="same-private-scope"></div>
+    <div id="private-and-public" class="private public"></div>
+    <div id="mixin"></div>
+    <div id="mixin-applied-twice" class="applying-first applying-second"></div>
+</body>
+</html>
