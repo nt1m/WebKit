@@ -1,0 +1,258 @@
+Tests for the @apply rules of the CSS.getMatchedStyleForNode command.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.ApplyRules
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Applied
+- "#applied" { color: red; }
+  @apply --color; on line 402
+    mixin: "--color" on line 348
+    added rules: 1
+PASS: The mixin should add one rule.
+PASS: The @apply rule should add the rule of the mixin.
+PASS: The rule of the mixin should be where the @apply rule is.
+PASS: The declaration of the mixin should be the effective one.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Refresh
+PASS: The @apply rule should be the same object.
+PASS: The @apply rule should have changed.
+PASS: The rule of the mixin should still be where the @apply rule is.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Arguments
+- "#arguments" {}
+  @apply --with-parameter(green); on line 406
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.TooManyArguments
+- "#too-many-arguments" {}
+  @apply --color(green); on line 410
+    mixin: "--color" on line 348
+    status: too-many-arguments
+    added rules: 0
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.UnknownMixin
+- "#unknown-mixin" {}
+  @apply --unknown; on line 414
+    mixin: none
+    status: unknown-mixin
+    added rules: 0
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Groupings
+- "#groupings" { color: green; }
+  @media (min-width: 0px) { @supports (color: green) { @apply --color; } } on line 421
+    groupings: ["supports-rule \"(color: green)\"","media-rule \"(min-width: 0px)\""]
+    mixin: "--color" on line 348
+    added rules: 1
+  @layer applied { @apply --with-parameter(green); } on line 425
+    groupings: ["layer-rule \"applied\""]
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+  @starting-style { @apply --color; } on line 428
+    groupings: ["starting-style-rule"]
+    mixin: "--color" on line 348
+    added rules: 1
+Copied rule:
+#groupings {
+    color: green;
+    @media (min-width: 0px) {
+        @supports (color: green) {
+            @apply --color;
+        }
+    }
+    @layer applied {
+        @apply --with-parameter(green);
+    }
+    @starting-style {
+        @apply --color;
+    }
+}
+Copied rule on one line:
+#groupings {color: green; @media (min-width: 0px) { @supports (color: green) { @apply --color; } } @layer applied { @apply --with-parameter(green); } @starting-style { @apply --color; }}
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.NoMatchingRules
+- "#no-matching-rules" {}
+  @media (max-width: 0px) { @apply --color; } on line 437
+    groupings: ["media-rule \"(max-width: 0px)\""]
+    mixin: "--color" on line 348
+    added rules: 0
+  @container (min-width: 0px) { @apply --color; } on line 440
+    groupings: ["container-rule \"(min-width: 0px)\""]
+    mixin: "--color" on line 348
+    added rules: 0
+  @apply --hover; on line 442
+    mixin: "--hover" on line 356
+    added rules: 0
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.TwoApplyRules
+- "#two-apply-rules" {}
+  @apply --color; on line 446
+    mixin: "--color" on line 348
+    added rules: 1
+  @apply --before; on line 447
+    mixin: "--before" on line 366
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.GroupingWithDeclarations
+- "" (implicitly nested) { color: orange; }
+  @apply --color; on line 454
+    mixin: "--color" on line 348
+    added rules: 1
+  @supports (color: green) { @apply --color; } on line 456
+    groupings: ["supports-rule \"(color: green)\""]
+    mixin: "--color" on line 348
+    added rules: 1
+- "#grouping-with-declarations" {}
+  @apply --with-parameter(green); on line 451
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.GroupingWithDeclarationsThatDoNotApply
+- "#grouping-with-declarations-that-do-not-apply" {}
+  @apply --with-parameter(green); on line 462
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.TwoApplyRulesInGrouping
+- "#two-apply-rules-in-grouping" {}
+  @media (min-width: 0px) { @apply --with-parameter(green); } on line 471
+    groupings: ["media-rule \"(min-width: 0px)\""]
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+  @media (min-width: 0px) { @apply --color; } on line 472
+    groupings: ["media-rule \"(min-width: 0px)\""]
+    mixin: "--color" on line 348
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.NestedApplication
+- "#nested-application" {}
+  @apply --outer; on line 477
+    mixin: "--outer" on line 373
+    added rules: 1
+  applied groupings of the added rule: ["mixin-rule \"--color\"","apply-rule \"--color\"","mixin-rule \"--outer\"","apply-rule \"--outer\"","style-rule \"#nested-application\""]
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.NestedStyleRule
+- "#nested-style-rule" {}
+  @apply --color; on line 481
+    mixin: "--color" on line 348
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.NestedStyleRuleChild
+- "& > .child" {}
+  @apply --with-parameter(green); on line 483
+    mixin: "--with-parameter(--value)" on line 352
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.ContentsBlock
+- "#contents-block" {}
+  @apply --with-contents { color: green; background-color: green; } on line 488
+    mixin: "--with-contents" on line 362
+    added rules: 1
+PASS: The contents block should add one rule.
+Copied rule:
+#contents-block {
+    @apply --with-contents {
+        color: green;
+        background-color: green;
+    }
+}
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Layers
+- "#layers" {}
+  @apply --layered; on line 495
+    mixin: "--layered" on line 386
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.ImportedStyleSheet
+- "#imported-style-sheet" {}
+  @apply --imported; on line 499
+    mixin: "--imported" on line 0
+    added rules: 1
+PASS: The mixin should be in another style sheet.
+PASS: The location of the mixin should be in its style sheet.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.AdoptedStyleSheet
+- "#adopted-style-sheet" {}
+  @apply --adopted; on line 503
+    mixin: "--adopted"
+    added rules: 1
+PASS: The mixin should be in another style sheet.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.PseudoElement
+- "#pseudo-element" {}
+  @apply --before; on line 507
+    mixin: "--before" on line 366
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.PseudoElementAndElement
+- "#pseudo-element-and-element, #pseudo-element-and-element::before" { content: ""; }
+  @apply --color;
+    mixin: "--color"
+    added rules: 1
+- "#pseudo-element-and-element, #pseudo-element-and-element::before" { content: ""; }
+  @apply --color;
+    mixin: "--color"
+    added rules: 1
+PASS: The rule of the pseudo-element should be where the @apply rule of its rule is.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.Inherited
+PASS: The child should match no rule.
+- "#inherited" {}
+  @apply --color;
+    mixin: "--color"
+    added rules: 1
+PASS: The inherited declaration of the mixin should be the effective one.
+PASS: The inherited declaration of the mixin should be where an @apply rule is.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.DescendantOfApplyingRule
+PASS: The declaration of the mixin should be the effective one.
+PASS: No @apply rule should have the declaration of the mixin.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.OuterScopeMixin
+- ".outer-scope-mixin" {}
+  @apply --with-parameter(green);
+    mixin: "--with-parameter(--value)"
+    added rules: 1
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.ShadowTreeMixin
+- ".shadow-tree-mixin" {}
+  @apply --color;
+    mixin: "--color"
+    added rules: 1
+PASS: The mixin should be in the style sheet of the shadow tree.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.HostRule
+- ":host" {}
+  @apply --in-both-trees;
+    mixin: "--in-both-trees"
+    added rules: 1
+PASS: The mixin should be in the style sheet of the shadow tree.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.SlottedRule
+- "::slotted(.slotted)" {}
+  @apply --in-both-trees;
+    mixin: "--in-both-trees"
+    added rules: 1
+PASS: The mixin should be in the style sheet of the shadow tree.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.PartRule
+- "#shadow-host::part(part)" {}
+  @apply --in-both-trees;
+    mixin: "--in-both-trees"
+    added rules: 1
+PASS: The mixin should be in the style sheet of the document.
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.UserStyleSheet
+- "#user-style-sheet" {}
+  @apply --color;
+    mixin: none
+    status: unknown-mixin
+    added rules: 0
+
+-- Running test case: CSS.getMatchedStyleForNode.ApplyRules.EditedDeclarations
+- "#edited-declarations" { color: red; }
+  @apply --color;
+    mixin: "--color"
+    added rules: 1
+PASS: The @apply rule should keep its identifier.
+PASS: The @apply rule should be the one of the rule of the mixin.
+

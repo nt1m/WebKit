@@ -59,6 +59,9 @@
 
 namespace WebCore::Style {
 
+InspectorCSSOMWrappers::InspectorCSSOMWrappers() = default;
+InspectorCSSOMWrappers::~InspectorCSSOMWrappers() = default;
+
 void InspectorCSSOMWrappers::collectFromStyleSheetIfNeeded(CSSStyleSheet& styleSheet)
 {
     if (!m_styleRuleToCSSOMWrapperMap.isEmpty() || !m_keyframesRuleToCSSOMWrapperMap.isEmpty())
@@ -114,6 +117,7 @@ void InspectorCSSOMWrappers::collect(ListType* listType)
             m_keyframesRuleToCSSOMWrapperMap.add(uncheckedDowncast<CSSKeyframesRule>(*cssRule).keyframesRule(), uncheckedDowncast<CSSKeyframesRule>(*cssRule));
             break;
         case StyleRuleType::Mixin:
+            m_mixinRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSMixinRule>(*cssRule).styleRuleMixin(), uncheckedDowncast<CSSMixinRule>(*cssRule));
             collect(uncheckedDowncast<CSSMixinRule>(cssRule.get()));
             break;
         case StyleRuleType::ApplyStatement:
@@ -208,6 +212,11 @@ CSSNestedDeclarations* InspectorCSSOMWrappers::getWrapperForNestedDeclarationsRu
 CSSKeyframesRule* InspectorCSSOMWrappers::getWrapperForKeyframesRuleInSheets(const StyleRuleKeyframes* rule)
 {
     return m_keyframesRuleToCSSOMWrapperMap.get(rule);
+}
+
+CSSMixinRule* InspectorCSSOMWrappers::getWrapperForMixinRuleInSheets(const StyleRuleMixin* rule)
+{
+    return m_mixinRuleToCSSOMWrapperMap.get(rule);
 }
 
 auto InspectorCSSOMWrappers::getWrappersForAppliedMixinRuleInSheets(const AppliedMixinRuleOrigin& origin) -> AppliedMixinRuleWrappers

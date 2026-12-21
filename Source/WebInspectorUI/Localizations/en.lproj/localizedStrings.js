@@ -1921,6 +1921,7 @@ localizedStrings["To improve CPU utilization reduce or batch workloads when the 
 localizedStrings["Toggle Classes"] = "Toggle Classes";
 localizedStrings["Toggle Pseudo Classes"] = "Toggle Pseudo Classes";
 localizedStrings["Toggle Visibility"] = "Toggle Visibility";
+localizedStrings["Too many arguments for the mixin"] = "Too many arguments for the mixin";
 localizedStrings["Top Functions"] = "Top Functions";
 localizedStrings["Total"] = "Total";
 localizedStrings["Total Time"] = "Total Time";
@@ -1962,6 +1963,7 @@ localizedStrings["Unicase @ Font Details Sidebar Property Value"] = "Unicase";
 localizedStrings["Unique"] = "Unique";
 localizedStrings["Unknown Location"] = "Unknown Location";
 localizedStrings["Unknown error"] = "Unknown error";
+localizedStrings["Unknown mixin"] = "Unknown mixin";
 localizedStrings["Unknown node"] = "Unknown node";
 /* Title of icon indicating that the selected audit is not able to be run (i.e. unsupported). */
 localizedStrings["Unsupported @ Audit Tab - Test Case"] = "Unsupported";

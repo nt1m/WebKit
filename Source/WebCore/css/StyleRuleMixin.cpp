@@ -127,6 +127,17 @@ static void serializeFunctionArgument(StringBuilder& builder, const CSSVariableD
 }
 
 // https://drafts.csswg.org/css-mixins/#serialize-an-apply-prelude
+void serializeMixinPrelude(StringBuilder& builder, const StyleRuleMixin& rule)
+{
+    serializeIdentifier(builder, rule.name());
+
+    if (auto& parameters = rule.parameters(); !parameters.isEmpty()) {
+        builder.append('(');
+        serializeFunctionParameters(builder, parameters);
+        builder.append(')');
+    }
+}
+
 void serializeApplyRulePrelude(StringBuilder& builder, const StyleRuleApply& rule)
 {
     serializeIdentifier(builder, rule.name());

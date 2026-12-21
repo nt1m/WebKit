@@ -169,6 +169,10 @@ public:
     // The mixins that the rules apply from the outer tree scopes, or null for the names that none of them defines.
     using OuterScopeMixins = Vector<std::pair<AtomString, RefPtr<const StyleRuleMixin>>>;
     const OuterScopeMixins& outerScopeMixins() const LIFETIME_BOUND { return m_outerScopeMixins; }
+    // The outer tree scope mixin found for the name, if the RuleSet looked it up.
+    std::optional<RefPtr<const StyleRuleMixin>> outerScopeMixinForName(const AtomString&) const;
+    // For Web Inspector, the mixin that the @apply rules with this name apply, if the RuleSet found one.
+    RefPtr<const StyleRuleMixin> appliedMixinForName(const AtomString&) const;
     std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOriginFor(const RuleData&) const;
 
 #if ENABLE(SPATIAL_PORTAL)

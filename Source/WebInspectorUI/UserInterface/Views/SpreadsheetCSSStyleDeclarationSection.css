@@ -181,6 +181,48 @@
     padding-left: var(--css-declaration-horizontal-padding);
 }
 
+.spreadsheet-css-declaration > .apply-rules {
+    position: relative;
+
+    --block-indentation: 13px;
+}
+
+/* The groupings of the @apply rules are blocks around them, like in the style sheet. */
+.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer) {
+    padding-inline-start: var(--property-indentation);
+    color: var(--text-color);
+}
+
+.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer) .punctuation {
+    color: var(--text-color-tertiary);
+}
+
+.spreadsheet-css-declaration > .apply-rules .block-contents {
+    padding-inline-start: var(--block-indentation);
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .at-keyword {
+    color: var(--syntax-highlight-boolean-color);
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > :is(.prelude, .contents-block-declaration) {
+    color: var(--text-color);
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .prelude {
+    white-space: pre-wrap;
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.no-matching-rules > .content {
+    opacity: 0.5;
+}
+
+body.meta-key-pressed .spreadsheet-css-declaration:not(.locked) > .apply-rules .apply-rule > .summary > .content > .prelude.has-source-code-location:hover {
+    color: var(--syntax-highlight-link-color);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 @media (prefers-color-scheme: dark) {
     .spreadsheet-css-declaration .selector.style-attribute {
         color: var(--text-color-secondary);

@@ -25,7 +25,7 @@
 
 WI.CSSRule = class CSSRule extends WI.Object
 {
-    constructor(nodeStyles, ownerStyleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, isImplicitlyNested, {appliedGroupings} = {})
+    constructor(nodeStyles, ownerStyleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, isImplicitlyNested, {appliedGroupings, applyRules} = {})
     {
         super();
 
@@ -38,7 +38,7 @@ WI.CSSRule = class CSSRule extends WI.Object
         this._initialState = null;
         this._isImplicitlyNested = isImplicitlyNested || false;
 
-        this.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings});
+        this.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings, applyRules});
     }
 
     // Public
@@ -53,6 +53,7 @@ WI.CSSRule = class CSSRule extends WI.Object
     get style() { return this._style; }
     get groupings() { return this._groupings; }
     get appliedGroupings() { return this._appliedGroupings; }
+    get applyRules() { return this._applyRules; }
     get isImplicitlyNested() { return this._isImplicitlyNested; }
 
     get editable()
@@ -74,7 +75,7 @@ WI.CSSRule = class CSSRule extends WI.Object
         return this._nodeStyles.changeRuleSelector(this, selectorText).then(this._selectorResolved.bind(this));
     }
 
-    update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings} = {})
+    update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings, applyRules} = {})
     {
         sourceCodeLocation = sourceCodeLocation || null;
         selectorText = selectorText || "";
@@ -83,6 +84,7 @@ WI.CSSRule = class CSSRule extends WI.Object
         style = style || null;
         groupings = groupings || [];
         appliedGroupings = appliedGroupings || null;
+        applyRules = applyRules || [];
 
         if (this._style)
             this._style.ownerRule = null;
@@ -94,6 +96,7 @@ WI.CSSRule = class CSSRule extends WI.Object
         this._style = style;
         this._groupings = groupings;
         this._appliedGroupings = appliedGroupings;
+        this._applyRules = applyRules;
 
         if (this._style)
             this._style.ownerRule = this;
@@ -150,6 +153,6 @@ WI.CSSRule = class CSSRule extends WI.Object
             sourceCodeLocation = this._ownerStyleSheet.offsetSourceCodeLocation(sourceCodeLocation);
         }
 
-        this.update(sourceCodeLocation, selectorText, selectors, [], this._style, this._groupings, {appliedGroupings: this._appliedGroupings});
+        this.update(sourceCodeLocation, selectorText, selectors, [], this._style, this._groupings, {appliedGroupings: this._appliedGroupings, applyRules: this._applyRules});
     }
 };

@@ -672,7 +672,7 @@ void RuleSetBuilder::applyMixin(const StyleRuleApply& applyRule)
         return;
 
     // "If more arguments are passed than the length of the mixin's argument list, the @apply application does nothing."
-    if (applyRule.arguments().size() > mixin->parameters().size())
+    if (applyRule.hasTooManyArgumentsFor(*mixin))
         return;
 
     // A mixin that applies itself, directly or not, ignores that @apply.
@@ -836,15 +836,11 @@ void RuleSetBuilder::addMixinParameters(const StyleRuleMixin& mixin, const Style
 // https://drafts.csswg.org/css-mixins/#mixin-prelude
 RefPtr<const StyleRuleMixin> RuleSetBuilder::outerScopeMixin(const AtomString& name)
 {
-    auto& outerScopeMixins = m_ruleSet->m_outerScopeMixins;
-    auto index = outerScopeMixins.findIf([&](auto& entry) {
-        return entry.first == name;
-    });
-    if (index != notFound)
-        return outerScopeMixins[index].second;
+    if (auto mixin = m_ruleSet->outerScopeMixinForName(name))
+        return *mixin;
 
     RefPtr mixin = m_scopeForOuterScopeMixins->lookUpMixinInOuterScopes(name);
-    outerScopeMixins.append({ name, mixin });
+    m_ruleSet->m_outerScopeMixins.append({ name, mixin });
     return mixin;
 }
 

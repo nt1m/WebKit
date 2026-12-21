@@ -160,14 +160,17 @@ void ElementRuleCollector::addMixinApplications(const RuleData& ruleData, const 
 {
     if (auto origin = ruleSet.appliedMixinRuleOriginFor(ruleData))
         m_appliedMixinRuleOrigins.add(&ruleData, WTF::move(*origin));
+    m_ruleSetsOfMatchedRules.add(&ruleData, ruleSet);
 }
 
 void ElementRuleCollector::clearMatchedRules()
 {
     m_matchedRules.clear();
     m_propertiesWithHiddenNames.clear();
-    if (m_shouldCollectMixinApplications) [[unlikely]]
+    if (m_shouldCollectMixinApplications) [[unlikely]] {
         m_appliedMixinRuleOrigins.clear();
+        m_ruleSetsOfMatchedRules.clear();
+    }
     m_matchedRuleTransferIndex = 0;
 }
 
@@ -351,6 +354,7 @@ void ElementRuleCollector::transferMatchedRules(DeclarationOrigin declarationOri
             m_matchedRuleList.append({
                 protect(ruleData.styleRule()),
                 ruleData.selectorListIndex(),
+                m_shouldCollectMixinApplications ? m_ruleSetsOfMatchedRules.get(&ruleData) : nullptr,
                 m_shouldCollectMixinApplications ? m_appliedMixinRuleOrigins.getOptional(&ruleData) : std::nullopt,
                 ruleData.hasPropertiesWithHiddenNames() ? m_propertiesWithHiddenNames.get(&ruleData) : nullptr,
             });

@@ -42,11 +42,12 @@ public:
 
     String cssText() const final;
 
+    NODELETE const StyleRuleMixin& styleRuleMixin() const;
+
 private:
     CSSMixinRule(StyleRuleMixin&, CSSStyleSheet*);
 
     StyleRuleType styleRuleType() const final { return StyleRuleType::Mixin; }
-    NODELETE const StyleRuleMixin& styleRuleMixin() const;
 };
 
 } // namespace WebCore

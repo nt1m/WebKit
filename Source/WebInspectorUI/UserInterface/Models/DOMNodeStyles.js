@@ -35,6 +35,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         this._rulesMap = new Map;
         this._stylesMap = new Multimap;
         this._groupingsMap = new Map;
+        this._applyRuleForAddedRule = new Map;
 
         this._matchedRules = [];
         this._inheritedRules = [];
@@ -254,18 +255,26 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             this._previousStylesMap = this._stylesMap;
             this._stylesMap = new Multimap;
             this._groupingsMap = new Map;
+            this._applyRuleForAddedRule = new Map;
 
             this._matchedRules = parseRuleMatchArrayPayload(matchedRulesPayload, this._node);
+
+            // The mixins that the rules of the node apply can add rules for its pseudo-elements.
+            let rulesForPseudoElementsAddedByRulesOfNode = [];
 
             this._pseudoElements.clear();
             for (let {pseudoId, matches, keyframes} of pseudoElementRulesPayload) {
                 let pseudoElementRules = parseRuleMatchArrayPayload(matches, this._node, false, pseudoId);
+                rulesForPseudoElementsAddedByRulesOfNode.pushAll(this._associateApplyRulesWithAddedRules(pseudoElementRules, pseudoElementRules));
+
                 let pseudoElementOrderedStyles = this._collectStylesInCascadeOrder(pseudoElementRules, null, null);
                 this._pseudoElements.set(pseudoId, {
                     uniqueOrderedStyles: WI.DOMNodeStyles.uniqueOrderedStyles(pseudoElementOrderedStyles),
                     keyframes: (keyframes || []).map((keyframePayload) => this._parseRulePayload(keyframePayload, this._node)),
                 });
             }
+
+            this._associateApplyRulesWithAddedRules(this._matchedRules, this._matchedRules.concat(rulesForPseudoElementsAddedByRulesOfNode));
 
             this._inheritedRules = [];
 
@@ -283,6 +292,14 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                 var inheritedRuleInfo = {node: currentNode};
                 inheritedRuleInfo.inlineStyle = inheritedRulePayload.inlineStyle ? this._parseStyleDeclarationPayload(inheritedRulePayload.inlineStyle, currentNode, true, null, WI.CSSStyleDeclaration.Type.Inline) : null;
                 inheritedRuleInfo.matchedRules = inheritedRulePayload.matchedCSSRules ? parseRuleMatchArrayPayload(inheritedRulePayload.matchedCSSRules, currentNode, true) : [];
+                this._associateApplyRulesWithAddedRules(inheritedRuleInfo.matchedRules, inheritedRuleInfo.matchedRules);
+
+                // The rules that mixin applications add are only there with inherited declarations, so a rule without any is
+                // only kept if its @apply rules add one of them.
+                inheritedRuleInfo.matchedRules = inheritedRuleInfo.matchedRules.filter((rule) => {
+                    return rule.style.properties.some((property) => WI.CSSProperty.isInheritedPropertyName(property.name))
+                        || rule.applyRules.some((applyRule) => applyRule.hasMatchingRules);
+                });
 
                 if (inheritedRuleInfo.inlineStyle || inheritedRuleInfo.matchedRules.length)
                     this._inheritedRules.push(inheritedRuleInfo);
@@ -506,6 +523,26 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return result.promise;
     }
 
+    // The location of the header of a grouping in the given style sheet, which is the one of the grouping if it has one.
+    createGroupingSourceCodeLocation(groupingPayload, styleSheet)
+    {
+        if (!groupingPayload.range)
+            return null;
+
+        let sourceCodeLocation = WI.DOMNodeStyles.createSourceCodeLocation(groupingPayload.sourceURL, {
+            line: groupingPayload.range.startLine,
+            column: groupingPayload.range.startColumn,
+            documentNode: this._node.ownerDocument,
+        });
+        return styleSheet?.offsetSourceCodeLocation(sourceCodeLocation) ?? sourceCodeLocation;
+    }
+
+    // The @apply rule of a style rule matching the node or an ancestor whose mixin application adds the rule, if any.
+    applyRuleAddingRule(rule)
+    {
+        return this._applyRuleForAddedRule.get(rule) || null;
+    }
+
     effectivePropertyForName(name)
     {
         // FIXME: In the scope of a private property, var() refers to the private property, which this doesn't return.
@@ -686,7 +723,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return new WI.CSSProperty(index, text, name, value, priority, enabled, overridden, implicit, anonymous, valid, styleSheetTextRange, privateScope);
     }
 
-    _parseStyleDeclarationPayload(payload, node, inherited, pseudoId, type, rule, matchesNode = true, {appliedRulesKey} = {})
+    _parseStyleDeclarationPayload(payload, node, inherited, pseudoId, type, rule, matchesNode = true, {appliedRulesKey, keepWithoutInheritedProperties} = {})
     {
         if (!payload)
             return null;
@@ -749,7 +786,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             this._trackedStyleSheets.add(styleSheet);
         }
 
-        if (inherited && !inheritedPropertyCount)
+        if (inherited && !inheritedPropertyCount && !keepWithoutInheritedProperties)
             return null;
 
         style = new WI.CSSStyleDeclaration(this, styleSheet, id, type, node, inherited, text, properties, styleSheetTextRange);
@@ -794,7 +831,8 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         let rule = this._rulesMap.get(mapKey);
 
-        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule, true, {appliedRulesKey});
+        // The rules that the @apply rules of a rule add can have the inherited declarations.
+        var style = this._parseStyleDeclarationPayload(payload.style, node, inherited, pseudoId, WI.CSSStyleDeclaration.Type.Rule, rule, true, {appliedRulesKey, keepWithoutInheritedProperties: !!payload.applyRules?.length});
         if (!style)
             return null;
 
@@ -847,26 +885,16 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
             let groupingType = WI.CSSManager.protocolGroupingTypeToEnum(grouping.type || grouping.source);
 
-            let location = {};
-            if (payload.range) {
-                location.line = payload.range.startLine;
-                location.column = payload.range.startColumn;
-                location.documentNode = this._node.ownerDocument;
-            }
-
             // The style sheet may be different from the style rule's style sheet, since groupings are computed beyond
             // `@import` boundaries, and an `@import` statement from another style sheet may have been wrapped in
             // another `@` rule.
             let groupingStyleSheet = ruleId ? WI.cssManager.styleSheetForIdentifier(ruleId.styleSheetId, this._node.owningTarget) : null;
 
-            let groupingSourceCodeLocation = WI.DOMNodeStyles.createSourceCodeLocation(grouping.sourceURL, location);
-            let offsetGroupingSourceCodeLocation = styleSheet?.offsetSourceCodeLocation(groupingSourceCodeLocation) ?? groupingSourceCodeLocation;
-
             let cssGrouping = new WI.CSSGrouping(this, groupingType, {
                 ownerStyleSheet: groupingStyleSheet,
                 id: grouping.ruleId,
                 text: grouping.text,
-                sourceCodeLocation: offsetGroupingSourceCodeLocation,
+                sourceCodeLocation: this.createGroupingSourceCodeLocation(grouping, groupingStyleSheet || styleSheet),
                 isReplaced: grouping.isReplaced,
             });
 
@@ -881,20 +909,82 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
 
         let appliedGroupings = payload.appliedGroupings?.map(parseGroupingPayload) || null;
 
+        let previousApplyRules = new Map(rule?.applyRules.map((applyRule) => [applyRule.stringId, applyRule]));
+        let applyRules = payload.applyRules?.map((applyRulePayload) => {
+            let applyRuleSourceCodeLocation = null;
+            if (applyRulePayload.range) {
+                applyRuleSourceCodeLocation = DOMNodeStyles.createSourceCodeLocation(payload.sourceURL, {
+                    line: applyRulePayload.range.startLine,
+                    column: applyRulePayload.range.startColumn,
+                    documentNode: this._node.ownerDocument,
+                });
+                applyRuleSourceCodeLocation = styleSheet?.offsetSourceCodeLocation(applyRuleSourceCodeLocation) ?? applyRuleSourceCodeLocation;
+            }
+
+            let applyRuleProperties = {
+                id: applyRulePayload.ruleId,
+                text: applyRulePayload.text,
+                sourceCodeLocation: applyRuleSourceCodeLocation,
+                groupings: applyRulePayload.groupings?.map(parseGroupingPayload),
+                contentsBlock: applyRulePayload.contentsBlock?.flatMap((stylePayload) => stylePayload.cssProperties.filter((propertyPayload) => propertyPayload.text).map((propertyPayload) => propertyPayload.text)),
+                mixin: applyRulePayload.mixin ? parseGroupingPayload(applyRulePayload.mixin) : null,
+                status: applyRulePayload.status,
+            };
+
+            // An @apply rule stays the same object, so that its view stays too.
+            let applyRule = previousApplyRules.take(WI.CSSApplyRule.keyForPayload(applyRulePayload));
+            if (!applyRule)
+                return new WI.CSSApplyRule(applyRuleProperties);
+
+            applyRule.update(applyRuleProperties);
+            return applyRule;
+        });
+
         if (rule) {
-            rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings});
+            rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, {appliedGroupings, applyRules});
             return rule;
         }
 
         if (styleSheet)
             this._trackedStyleSheets.add(styleSheet);
 
-        rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested, {appliedGroupings});
+        rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested, {appliedGroupings, applyRules});
 
         if (mapKey)
             this._rulesMap.set(mapKey, rule);
 
         return rule;
+    }
+
+    // The rules that the mixin application of an @apply rule of a style rule adds are the ones whose outermost @apply rule is it.
+    // Returns the rules that mixin applications add without an @apply rule in the rules.
+    _associateApplyRulesWithAddedRules(rules, rulesToSearch)
+    {
+        let addedRulesForApplyRuleKey = new Map;
+        let seenRuleKeys = new Set;
+        for (let rule of rulesToSearch) {
+            let applyRuleGrouping = rule.appliedGroupings?.findLast((grouping) => grouping.type === WI.CSSGrouping.Type.ApplyRule);
+            if (!applyRuleGrouping?.id)
+                continue;
+
+            // Like for the sections, keep the first occurrence of a rule matching several times.
+            let ruleKey = WI.DOMNodeStyles.ruleKey(rule.id, rule.appliedGroupings.map((grouping) => grouping.isReplaced ? grouping.id : null));
+            if (seenRuleKeys.has(ruleKey))
+                continue;
+            seenRuleKeys.add(ruleKey);
+
+            addedRulesForApplyRuleKey.getOrInsert(WI.CSSStyleDeclaration.stringIdForStyleId(applyRuleGrouping.id), []).push(rule);
+        }
+
+        for (let rule of rules) {
+            for (let applyRule of rule.applyRules) {
+                applyRule.addedRules = addedRulesForApplyRuleKey.take(applyRule.stringId) || [];
+                for (let addedRule of applyRule.addedRules)
+                    this._applyRuleForAddedRule.set(addedRule, applyRule);
+            }
+        }
+
+        return Array.from(addedRulesForApplyRuleKey.values()).flat();
     }
 
     _markAsNeedsRefresh()

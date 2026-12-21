@@ -741,6 +741,24 @@ RefPtr<const StyleRuleMixin> RuleSet::mixinForName(const AtomString& name) const
     return m_mixins.get(name);
 }
 
+std::optional<RefPtr<const StyleRuleMixin>> RuleSet::outerScopeMixinForName(const AtomString& name) const
+{
+    auto index = m_outerScopeMixins.findIf([&](auto& entry) {
+        return entry.first == name;
+    });
+    if (index == notFound)
+        return std::nullopt;
+    return m_outerScopeMixins[index].second;
+}
+
+RefPtr<const StyleRuleMixin> RuleSet::appliedMixinForName(const AtomString& name) const
+{
+    // Like RuleSetBuilder::applyMixin().
+    if (RefPtr mixin = mixinForName(name))
+        return mixin;
+    return outerScopeMixinForName(name).value_or(nullptr);
+}
+
 std::optional<AppliedMixinRuleOrigin> RuleSet::appliedMixinRuleOriginFor(const RuleData& ruleData) const
 {
     // The rule data of a copy come after its first one, but other rules can come between them, like the clones of ::cue rules.

@@ -65,13 +65,7 @@ String CSSMixinRule::cssText() const
 {
     StringBuilder builder;
     builder.append("@mixin "_s);
-    serializeIdentifier(builder, styleRuleMixin().name());
-
-    if (auto& parameters = styleRuleMixin().parameters(); !parameters.isEmpty()) {
-        builder.append('(');
-        serializeFunctionParameters(builder, parameters);
-        builder.append(')');
-    }
+    serializeMixinPrelude(builder, styleRuleMixin());
 
     // The spec algorithm misses this space, like it did for @function before csswg-drafts#13605.
     builder.append(' ');

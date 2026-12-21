@@ -40,6 +40,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._selectorElements = [];
         this._groupingsContainerElement = null;
         this._groupingElements = [];
+        this._applyRulesElement = null;
+        this._applyRuleViews = [];
+        this._applyRuleBlockHeaderElements = [];
         this._filterText = null;
         this._shouldFocusSelectorElement = false;
         this._wasEditing = false;
@@ -140,6 +143,10 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         this.addSubview(this._propertiesEditor);
         this._propertiesEditor.needsLayout();
+
+        this._applyRulesElement = this._element.appendChild(document.createElement("div"));
+        this._applyRulesElement.classList.add("apply-rules");
+
         this._element.append(this._closeBrace);
 
         if (!this._style.editable)
@@ -166,6 +173,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._styleOriginView.update(this._style);
         this._renderSelector();
         this._renderGroupings();
+        this._renderApplyRules();
 
         if (this._shouldFocusSelectorElement)
             this.startEditingRuleSelector();
@@ -205,6 +213,19 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (!this.didInitialLayout)
             this.updateLayout();
 
+        // The declarations of a mixin are where an @apply rule applies it.
+        let ownerRule = property.ownerStyle?.ownerRule;
+        if (ownerRule?.appliedGroupings) {
+            let applyRule = this._style.nodeStyles.applyRuleAddingRule(ownerRule);
+            let applyRuleView = applyRule && this._applyRuleViews.find((applyRuleView) => applyRuleView.applyRule === applyRule);
+            if (!applyRuleView)
+                return false;
+
+            this._element.scrollIntoView();
+            applyRuleView.selected = true;
+            return true;
+        }
+
         if (this._propertiesEditor.highlightProperty(property)) {
             this._element.scrollIntoView();
             return true;
@@ -216,6 +237,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
     deselectProperties() 
     {
         this._propertiesEditor.deselectProperties();
+
+        for (let applyRuleView of this._applyRuleViews)
+            applyRuleView.selected = false;
     }
 
     // SpreadsheetRuleHeaderField delegate
@@ -331,6 +355,76 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
     {
         // Re-render selector for syntax highlighting.
         this._renderSelector();
+    }
+
+    _renderApplyRules()
+    {
+        // The @apply rules stay the same objects when the styles are refreshed, and their views update themselves, so that
+        // their selection stays.
+        let applyRules = this._style.ownerRule?.applyRules || [];
+        if (this._applyRuleViews.length === applyRules.length && this._applyRuleViews.every((applyRuleView, i) => applyRuleView.applyRule === applyRules[i]))
+            return;
+
+        let selectedApplyRuleId = this._applyRuleViews.find((applyRuleView) => applyRuleView.selected)?.applyRule.stringId;
+
+        for (let applyRuleView of this._applyRuleViews)
+            this.removeSubview(applyRuleView);
+        this._applyRulesElement.removeChildren();
+        this._applyRuleBlockHeaderElements = [];
+
+        // The @apply rules are in the order of the style sheet, so the ones in the same grouping are next to each other, and are in
+        // the same block, like in the style sheet.
+        let blocks = [];
+        let isSameGrouping = (a, b) => a.id && b.id ? Object.shallowEqual(a.id, b.id) : a.type === b.type && a.text === b.text;
+
+        this._applyRuleViews = applyRules.map((applyRule) => {
+            // The groupings are innermost first.
+            let groupings = applyRule.groupings.toReversed();
+            let depth = 0;
+            while (depth < blocks.length && depth < groupings.length && isSameGrouping(blocks[depth].grouping, groupings[depth]))
+                ++depth;
+            blocks.length = depth;
+            for (let grouping of groupings.slice(depth))
+                blocks.push({grouping, contentsElement: this._createApplyRulesBlock(blocks.at(-1)?.contentsElement || this._applyRulesElement, grouping.headerText)});
+
+            let applyRuleView = new WI.SpreadsheetApplyRule(applyRule);
+            (blocks.at(-1)?.contentsElement || this._applyRulesElement).append(applyRuleView.element);
+            this.addSubview(applyRuleView);
+
+            if (this._filterText)
+                applyRuleView.applyFilter(this._filterText);
+            return applyRuleView;
+        });
+
+        let selectedApplyRuleView = selectedApplyRuleId && this._applyRuleViews.find((applyRuleView) => applyRuleView.applyRule.stringId === selectedApplyRuleId);
+        if (selectedApplyRuleView)
+            selectedApplyRuleView.selected = true;
+    }
+
+    _createApplyRulesBlock(parentElement, headerText)
+    {
+        let blockElement = parentElement.appendChild(document.createElement("div"));
+        blockElement.className = "block";
+
+        let headerElement = blockElement.appendChild(document.createElement("div"));
+        headerElement.className = "block-header";
+        let headerTextElement = headerElement.appendChild(document.createElement("span"));
+        headerTextElement.textContent = headerText;
+        let openBraceElement = headerElement.appendChild(document.createElement("span"));
+        openBraceElement.className = "punctuation";
+        openBraceElement.textContent = " {";
+        this._applyRuleBlockHeaderElements.push(headerTextElement);
+
+        let contentsElement = blockElement.appendChild(document.createElement("div"));
+        contentsElement.className = "block-contents";
+
+        let footerElement = blockElement.appendChild(document.createElement("div"));
+        footerElement.className = "block-footer";
+        let closeBraceElement = footerElement.appendChild(document.createElement("span"));
+        closeBraceElement.className = "punctuation";
+        closeBraceElement.textContent = "}";
+
+        return contentsElement;
     }
 
     _renderGroupings()
@@ -799,7 +893,18 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             }
         }
 
-        let matches = event.data.matches || matchesGrouping || matchesSelector;
+        let matchesApplyRule = false;
+        for (let headerElement of this._applyRuleBlockHeaderElements) {
+            let headerMatches = headerElement.textContent.toLowerCase().includes(lowerCaseFilterText);
+            headerElement.classList.toggle(WI.GeneralStyleDetailsSidebarPanel.FilterMatchSectionClassName, headerMatches);
+            matchesApplyRule ||= headerMatches;
+        }
+        for (let applyRuleView of this._applyRuleViews) {
+            if (applyRuleView.applyFilter(this._filterText))
+                matchesApplyRule = true;
+        }
+
+        let matches = event.data.matches || matchesGrouping || matchesSelector || matchesApplyRule;
         if (!matches)
             this._element.classList.add(WI.GeneralStyleDetailsSidebarPanel.NoFilterMatchInSectionClassName);
 

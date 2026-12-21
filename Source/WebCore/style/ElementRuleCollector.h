@@ -50,6 +50,8 @@ struct MatchedRule {
 struct MatchedStyleRule {
     Ref<const StyleRule> rule;
     unsigned selectorListIndex { 0 };
+    // The RuleSet that the rule matched in, which has the mixins that its @apply rules apply.
+    RefPtr<const RuleSet> ruleSet { };
     std::optional<AppliedMixinRuleOrigin> appliedMixinRuleOrigin { };
     // The declarations with the hidden names of the private properties, for the rules that have some.
     RefPtr<const StyleProperties> propertiesWithHiddenNames { };
@@ -152,6 +154,7 @@ private:
     // The declarations with hidden names that the RuleSets have for some of the matched rules.
     HashMap<const RuleData*, Ref<const StyleProperties>> m_propertiesWithHiddenNames;
     HashMap<const RuleData*, AppliedMixinRuleOrigin> m_appliedMixinRuleOrigins;
+    HashMap<const RuleData*, Ref<const RuleSet>> m_ruleSetsOfMatchedRules;
     size_t m_matchedRuleTransferIndex { 0 };
 
     // Output.

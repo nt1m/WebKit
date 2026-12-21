@@ -62,6 +62,7 @@ public:
 
     // The child rules are the contents block.
     bool hasContentsBlock() const { return type() == StyleRuleType::ApplyBlock; }
+    bool hasTooManyArgumentsFor(const StyleRuleMixin& mixin) const { return m_arguments.size() > mixin.parameters().size(); }
 
     // Each application of a mixin has its own private properties.
     PrivateScopeIdentifier privateScopeIdentifier() const { return m_privateScopeIdentifier; }
@@ -95,6 +96,8 @@ private:
 String applyRuleNameForBindings(const StyleRuleApply&);
 Vector<String> applyRuleArgumentsForBindings(const StyleRuleApply&);
 void serializeApplyRulePrelude(StringBuilder&, const StyleRuleApply&);
+
+void serializeMixinPrelude(StringBuilder&, const StyleRuleMixin&);
 
 }
 

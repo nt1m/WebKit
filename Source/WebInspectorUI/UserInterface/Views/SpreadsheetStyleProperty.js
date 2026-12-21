@@ -256,10 +256,11 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
             if (shouldShowGoToArrow) {
                 let arrowElement = this._contentElement.appendChild(WI.createGoToArrowButton());
                 arrowElement.addEventListener("click", (event) => {
-                    // The Styles sidebar doesn't show the declarations of mixins in rules of their own.
-                    let isShownInStyles = !ownerRule?.appliedGroupings;
+                    // The Styles sidebar shows the declarations of a mixin where an @apply rule applies it, if any.
+                    let isMixinDeclaration = !!ownerRule?.appliedGroupings;
+                    let isShownInStyles = !isMixinDeclaration || !!this._property.ownerStyle.nodeStyles.applyRuleAddingRule(ownerRule);
                     if (!effectiveProperty || !ownerRule || (!event.altKey && isShownInStyles)) {
-                        this._delegate.spreadsheetStylePropertyShowProperty?.(this, this._property);
+                        this._delegate.spreadsheetStylePropertyShowProperty?.(this, isMixinDeclaration ? effectiveProperty : this._property);
                         return;
                     }
 
@@ -286,8 +287,9 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         if (this._property.overridden) {
             if (!this._jumpToEffectivePropertyButton && this._delegate && this._delegate.spreadsheetStylePropertySelectByProperty && WI.settings.experimentalEnableStylesJumpToEffective.value) {
                 console.assert(this._property.overridingProperty, this._property);
-                // The Styles sidebar doesn't show the declarations of mixins in rules of their own.
-                if (this._property.overridingProperty && !this._property.overridingProperty.ownerStyle?.ownerRule?.appliedGroupings) {
+                // The Styles sidebar shows the declarations of a mixin where an @apply rule applies it, if any.
+                let overridingRule = this._property.overridingProperty?.ownerStyle?.ownerRule;
+                if (this._property.overridingProperty && (!overridingRule?.appliedGroupings || this._property.ownerStyle.nodeStyles.applyRuleAddingRule(overridingRule))) {
                     this._jumpToEffectivePropertyButton = WI.createGoToArrowButton();
                     this._jumpToEffectivePropertyButton.classList.add("select-effective-property");
                     this._jumpToEffectivePropertyButton.dataset.value = this._property.overridingProperty.rawValue;

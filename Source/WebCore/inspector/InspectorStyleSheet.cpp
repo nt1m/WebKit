@@ -27,6 +27,7 @@
 #include "InspectorStyleSheet.h"
 
 #include "CSSApplyBlockRule.h"
+#include "CSSApplyStatementRule.h"
 #include "CSSContainerRule.h"
 #include "CSSContentsBlockRule.h"
 #include "CSSContentsStatementRule.h"
@@ -36,6 +37,7 @@
 #include "CSSKeyframesRule.h"
 #include "CSSLayerBlockRule.h"
 #include "CSSLayerStatementRule.h"
+#include "CSSMarkup.h"
 #include "CSSMediaRule.h"
 #include "CSSMixinRule.h"
 #include "CSSNestedDeclarations.h"
@@ -65,6 +67,7 @@
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
 #include "InspectorCSSAgent.h"
+#include "InspectorCSSOMWrappers.h"
 #include "InspectorDOMAgent.h"
 #include "InspectorIdentifierRegistry.h"
 #include "InspectorInstrumentation.h"
@@ -72,6 +75,7 @@
 #include "MediaList.h"
 #include "Node.h"
 #include "NodeInlinesLight.h"
+#include "RuleSet.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGStyleElement.h"
 #include "StyleProperties.h"
@@ -811,6 +815,19 @@ static String sourceURLForCSSRule(CSSRule& rule)
     return nullString();
 }
 
+// The source of a style sheet isn't always available, like for constructed style sheets.
+static String serializedPreludeOfMixinRule(CSSRule& rule)
+{
+    StringBuilder builder;
+    if (RefPtr mixinRule = dynamicDowncast<CSSMixinRule>(rule))
+        serializeMixinPrelude(builder, mixinRule->styleRuleMixin());
+    else if (RefPtr applyStatementRule = dynamicDowncast<CSSApplyStatementRule>(rule))
+        serializeApplyRulePrelude(builder, applyStatementRule->styleRuleApply());
+    else if (RefPtr applyBlockRule = dynamicDowncast<CSSApplyBlockRule>(rule))
+        serializeApplyRulePrelude(builder, applyBlockRule->styleRuleApply());
+    return builder.toString();
+}
+
 RefPtr<Inspector::Protocol::CSS::Grouping> InspectorStyleSheet::buildObjectForGrouping(CSSRule* groupingRule)
 {
     if (!groupingRule)
@@ -827,10 +844,14 @@ RefPtr<Inspector::Protocol::CSS::Grouping> InspectorStyleSheet::buildObjectForGr
     if (auto ruleId = this->ruleOrStyleId(groupingRule).asProtocolValue<Inspector::Protocol::CSS::CSSRuleId>())
         payload->setRuleId(ruleId.releaseNonNull());
 
-    if (RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(groupingRule) : nullptr) {
-        if (auto text = m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()); !text.isEmpty())
-            payload->setText(text);
+    RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(groupingRule) : nullptr;
+    String text = sourceData ? m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()) : String();
+    if (text.isEmpty())
+        text = serializedPreludeOfMixinRule(*groupingRule);
+    if (!text.isEmpty())
+        payload->setText(text);
 
+    if (sourceData) {
         if (auto range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings()))
             payload->setRange(range.releaseNonNull());
     }
@@ -986,6 +1007,178 @@ RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::b
         return nullptr;
     styleSheet->appendGroupings(groupingsPayload, currentRule, nullptr);
     return groupingsPayload;
+}
+
+// The group rules whose rules apply to the elements that the style rule containing them matches, unlike the ones of a @scope rule.
+static bool isGroupRuleOfStyleRuleBlock(const CSSRule& rule)
+{
+    switch (rule.styleRuleType()) {
+    case StyleRuleType::Media:
+    case StyleRuleType::Supports:
+    case StyleRuleType::LayerBlock:
+    case StyleRuleType::Container:
+    case StyleRuleType::StartingStyle:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static RefPtr<CSSNestedDeclarations> firstNestedDeclarationsRule(CSSRule& groupRule)
+{
+    RefPtr childRules = asCSSRuleList(&groupRule);
+    if (!childRules)
+        return nullptr;
+
+    for (unsigned i = 0; i < childRules->length(); ++i) {
+        if (RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(childRules->item(i)))
+            return nestedDeclarations;
+    }
+    return nullptr;
+}
+
+// The @apply rules of a block are the ones of the rule with its declarations, which Web Inspector shows: the style rule of the
+// block, or the first nested declarations rule of a group rule in a style rule. A group rule without declarations has no rule
+// of its own, so its @apply rules are the ones of the block containing it.
+static RefPtr<CSSRule> blockWithApplyRules(CSSRule& rule)
+{
+    if (is<CSSStyleRule>(rule))
+        return &rule;
+
+    RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(rule);
+    if (!nestedDeclarations)
+        return nullptr;
+
+    RefPtr groupRule = nestedDeclarations->parentRule();
+    if (!groupRule || !isGroupRuleOfStyleRuleBlock(*groupRule) || firstNestedDeclarationsRule(*groupRule) != nestedDeclarations)
+        return nullptr;
+    return groupRule;
+}
+
+// The @apply rules of a block, outside of the style rules and the blocks with declarations nested in it.
+static void collectApplyRules(Vector<Ref<CSSRule>>& applyRules, CSSRule& parentRule)
+{
+    RefPtr childRules = asCSSRuleList(&parentRule);
+    if (!childRules)
+        return;
+
+    for (unsigned i = 0; i < childRules->length(); ++i) {
+        RefPtr childRule = childRules->item(i);
+        if (!childRule)
+            continue;
+
+        switch (childRule->styleRuleType()) {
+        case StyleRuleType::ApplyStatement:
+        case StyleRuleType::ApplyBlock:
+            applyRules.append(childRule.releaseNonNull());
+            break;
+        default:
+            if (isGroupRuleOfStyleRuleBlock(*childRule) && !firstNestedDeclarationsRule(*childRule))
+                collectApplyRules(applyRules, *childRule);
+            break;
+        }
+    }
+}
+
+// An edit of the declarations of a rule can add an @apply rule to the text without adding it to the CSSOM, and the source data
+// only matches the CSSOM by type.
+static bool isPreludeOfApplyRule(const String& prelude, const StyleRuleApply& applyRule)
+{
+    auto tokenizer = CSSTokenizer::tryCreate(prelude);
+    if (!tokenizer)
+        return false;
+    auto tokenRange = tokenizer->tokenRange();
+    tokenRange.consumeWhitespace();
+    auto& token = tokenRange.peek();
+    return (token.type() == IdentToken || token.type() == FunctionToken) && token.value() == applyRule.name();
+}
+
+RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>> InspectorStyleSheet::buildArrayForApplyRules(CSSRule& rule, const Style::RuleSet& ruleSet, Style::InspectorCSSOMWrappers& inspectorCSSOMWrappers)
+{
+    RefPtr block = blockWithApplyRules(rule);
+    if (!block)
+        return nullptr;
+
+    Vector<Ref<CSSRule>> applyRules;
+    collectApplyRules(applyRules, *block);
+    if (applyRules.isEmpty())
+        return nullptr;
+
+    auto lineEndings = this->lineEndings();
+    auto applyRulesPayload = JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>::create();
+    for (auto& applyRule : applyRules)
+        applyRulesPayload->addItem(buildObjectForApplyRule(applyRule, *block, ruleSet, inspectorCSSOMWrappers, lineEndings));
+    return applyRulesPayload;
+}
+
+// The mixin is the one that the RuleSet that the style rule matched in has for the name of the @apply rule.
+Ref<Inspector::Protocol::CSS::ApplyRule> InspectorStyleSheet::buildObjectForApplyRule(CSSRule& rule, CSSRule& block, const Style::RuleSet& ruleSet, Style::InspectorCSSOMWrappers& inspectorCSSOMWrappers, const Vector<size_t>& lineEndings)
+{
+    RefPtr applyBlockRule = dynamicDowncast<CSSApplyBlockRule>(rule);
+    auto& applyRule = applyBlockRule ? applyBlockRule->styleRuleApply() : uncheckedDowncast<CSSApplyStatementRule>(rule).styleRuleApply();
+
+    String text;
+    RefPtr<Inspector::Protocol::CSS::SourceRange> range;
+    if (RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(&rule) : nullptr) {
+        auto prelude = m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length());
+        if (isPreludeOfApplyRule(prelude, applyRule)) {
+            text = WTF::move(prelude);
+            range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings);
+        }
+    }
+    if (text.isNull())
+        text = serializedPreludeOfMixinRule(rule);
+
+    auto payload = Inspector::Protocol::CSS::ApplyRule::create()
+        .setText(text)
+        .release();
+
+    if (auto ruleId = ruleOrStyleId(&rule).asProtocolValue<Inspector::Protocol::CSS::CSSRuleId>())
+        payload->setRuleId(ruleId.releaseNonNull());
+
+    if (range)
+        payload->setRange(range.releaseNonNull());
+
+    auto groupingsPayload = JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>::create();
+    appendGroupings(groupingsPayload, rule, &block);
+    if (groupingsPayload->length())
+        payload->setGroupings(WTF::move(groupingsPayload));
+
+    if (applyBlockRule) {
+        auto contentsBlockPayload = JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyle>::create();
+        for (unsigned i = 0; i < applyBlockRule->length(); ++i) {
+            if (RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(applyBlockRule->item(i)))
+                contentsBlockPayload->addItem(buildObjectForStyle(&nestedDeclarations->style()));
+        }
+        payload->setContentsBlock(WTF::move(contentsBlockPayload));
+    }
+
+    RefPtr mixin = ruleSet.appliedMixinForName(applyRule.name());
+    if (!mixin) {
+        payload->setStatus(Inspector::Protocol::CSS::ApplyRule::Status::UnknownMixin);
+        return payload;
+    }
+
+    // "If more arguments are passed than the length of the mixin's argument list, the @apply application does nothing."
+    if (applyRule.hasTooManyArgumentsFor(*mixin))
+        payload->setStatus(Inspector::Protocol::CSS::ApplyRule::Status::TooManyArguments);
+
+    RefPtr<Inspector::Protocol::CSS::Grouping> mixinPayload;
+    if (RefPtr mixinRule = inspectorCSSOMWrappers.getWrapperForMixinRuleInSheets(mixin.get()); mixinRule && m_listener) {
+        if (RefPtr mixinStyleSheet = mixinRule->parentStyleSheet())
+            mixinPayload = protect(m_listener->bindStyleSheet(mixinStyleSheet.get()))->buildObjectForGrouping(mixinRule.get());
+    }
+    if (!mixinPayload) {
+        StringBuilder builder;
+        serializeMixinPrelude(builder, *mixin);
+        mixinPayload = Inspector::Protocol::CSS::Grouping::create()
+            .setType(Inspector::Protocol::CSS::Grouping::Type::MixinRule)
+            .release();
+        mixinPayload->setText(builder.toString());
+    }
+    payload->setMixin(mixinPayload.releaseNonNull());
+
+    return payload;
 }
 
 Ref<InspectorStyle> InspectorStyle::create(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&& style, InspectorStyleSheet* parentStyleSheet)

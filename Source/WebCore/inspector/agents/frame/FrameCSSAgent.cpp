@@ -962,7 +962,18 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(cons
     if (!rule)
         return nullptr;
 
-    return buildObjectForRule(rule.get(), privateScopesIfAny);
+    ASSERT(rule->parentStyleSheet());
+    Ref inspectorStyleSheet = bindStyleSheet(protect(rule->parentStyleSheet()));
+    auto result = inspectorStyleSheet->buildObjectForRule(rule.get(), privateScopesIfAny);
+    if (!result)
+        return nullptr;
+
+    if (matchedRule.ruleSet) {
+        if (auto applyRules = inspectorStyleSheet->buildArrayForApplyRules(*rule, *matchedRule.ruleSet, styleResolver.inspectorCSSOMWrappers()))
+            result->setApplyRules(applyRules.releaseNonNull());
+    }
+
+    return result;
 }
 
 RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(CSSRule* rule, const InspectorStyle::PrivateScopes* privateScopes)

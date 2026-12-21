@@ -180,7 +180,22 @@
                 { "name": "style", "$ref": "CSSStyle", "description": "Associated style declaration." },
                 { "name": "groupings", "type": "array", "items": { "$ref": "Grouping" }, "optional": true, "description": "Grouping list array (for rules involving @media/@supports). The array enumerates CSS groupings starting with the innermost one, going outwards." },
                 { "name": "appliedGroupings", "type": "array", "items": { "$ref": "Grouping" }, "optional": true, "description": "For a rule that mixin applications add, the groupings of where they put it, starting with the innermost one: its groupings in the mixin body or the contents block, then the @apply or @contents rule that this mixin body or contents block replaces, and so on, without the groupings containing the @mixin rules. The same rule can be in several places." },
-                { "name": "isImplicitlyNested", "type": "boolean", "optional": true, "description": "<code>true</code> if this is a nested declarations rule holding declarations interleaved with other rules inside a style rule or nested grouping rule. Such a rule has no selector of its own, it matches whatever its nesting parent style rule matches. A @private rule is such a rule too." }
+                { "name": "isImplicitlyNested", "type": "boolean", "optional": true, "description": "<code>true</code> if this is a nested declarations rule holding declarations interleaved with other rules inside a style rule or nested grouping rule. Such a rule has no selector of its own, it matches whatever its nesting parent style rule matches. A @private rule is such a rule too." },
+                { "name": "applyRules", "type": "array", "items": { "$ref": "ApplyRule" }, "optional": true, "description": "For a style rule from getMatchedStylesForNode, or the first nested declarations rule of a @media, @supports, @layer, @container or @starting-style rule nested in a style rule, the @apply rules of its block in the order of the style sheet. They are the ones of the block and of the nested @media, @supports, @layer, @container and @starting-style rules without declarations, which have no rule of their own, but not the ones of the nested style rules and @scope rules." }
+            ]
+        },
+        {
+            "id": "ApplyRule",
+            "type": "object",
+            "description": "An @apply rule, which applies a mixin in a style rule.",
+            "properties": [
+                { "name": "ruleId", "$ref": "CSSRuleId", "optional": true, "description": "The CSS rule identifier of the @apply rule, which is also the one of the @apply rule in the <code>appliedGroupings</code> of the rules that its mixin application adds." },
+                { "name": "text", "type": "string", "description": "The prelude of the @apply rule: the name of the mixin, and the arguments if any. It is the text of the style sheet if available, otherwise a serialization." },
+                { "name": "range", "$ref": "SourceRange", "optional": true, "description": "The prelude's range in the enclosing stylesheet, if the text is from it." },
+                { "name": "groupings", "type": "array", "items": { "$ref": "Grouping" }, "optional": true, "description": "The nested group rules containing the @apply rule in the style rule, starting with the innermost one." },
+                { "name": "contentsBlock", "type": "array", "items": { "$ref": "CSSStyle" }, "optional": true, "description": "The declarations of the contents block of the @apply rule, if it has one, in blocks." },
+                { "name": "mixin", "$ref": "Grouping", "optional": true, "description": "The @mixin rule that the style rule has for the name of the @apply rule, if any." },
+                { "name": "status", "type": "string", "enum": ["unknown-mixin", "too-many-arguments"], "optional": true, "description": "Why the @apply rule does nothing, if it is because of its mixin: no mixin has its name, or it passes more arguments than the mixin has parameters." }
             ]
         },
         {

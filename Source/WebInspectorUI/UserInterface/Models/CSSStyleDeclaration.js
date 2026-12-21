@@ -592,16 +592,7 @@ WI.CSSStyleDeclaration = class CSSStyleDeclaration extends WI.Object
                 if (options.multiline)
                     styleText += indentString.repeat(groupingsCount - i - 1);
 
-                let prefix = groupings[i].prefix;
-                if (prefix)
-                    styleText += prefix;
-
-                if (groupings[i].text) {
-                    if (prefix)
-                        styleText += " ";
-                    styleText += groupings[i].text;
-                }
-                styleText += " {";
+                styleText += groupings[i].headerText + " {";
 
                 // Without a selector, the declarations follow the innermost grouping directly and
                 // provide their own leading newline.
@@ -618,11 +609,18 @@ WI.CSSStyleDeclaration = class CSSStyleDeclaration extends WI.Object
         }
 
         let properties = this._styleSheetTextRange ? this.visibleProperties : this._properties;
-        if (properties.length) {
+
+        // The @apply rules of a style rule are in it, but not in its declarations.
+        let applyRules = options.includeGroupingsAndSelectors ? this._ownerRule?.applyRules || [] : [];
+
+        if (properties.length || applyRules.length) {
             if (options.multiline) {
                 let propertyIndent = indentString.repeat(declarationDepth);
                 for (let property of properties)
                     styleText += "\n" + propertyIndent + property.formattedText;
+
+                for (let applyRule of applyRules)
+                    styleText += "\n" + applyRule.generateFormattedText({multiline: true, indentLevel: declarationDepth});
 
                 styleText += "\n";
                 if (!options.includeGroupingsAndSelectors) {
@@ -630,7 +628,7 @@ WI.CSSStyleDeclaration = class CSSStyleDeclaration extends WI.Object
                     styleText += indentString.repeat(Math.max(declarationDepth - 1, 0));
                 }
             } else
-                styleText += properties.map((property) => property.formattedText).join(" ");
+                styleText += [...properties.map((property) => property.formattedText), ...applyRules.map((applyRule) => applyRule.generateFormattedText())].join(" ");
         }
 
         if (options.includeGroupingsAndSelectors) {

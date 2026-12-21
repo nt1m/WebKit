@@ -101,16 +101,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         this._id = groupingPayload.ruleId;
         this._text = groupingPayload.text;
-
-        let location = {};
-        if (groupingPayload.sourceRange) {
-            location.line = groupingPayload.sourceRange.startLine;
-            location.column = groupingPayload.sourceRange.startColumn;
-            location.documentNode = this._nodeStyles.node.ownerDocument;
-        }
-
-        let groupingSourceCodeLocation = WI.DOMNodeStyles.createSourceCodeLocation(groupingPayload.sourceURL, location);
-        this._sourceCodeLocation = WI.cssManager.styleSheetForIdentifier(this._id.styleSheetId, owningTarget).offsetSourceCodeLocation(groupingSourceCodeLocation);
+        this._sourceCodeLocation = this._nodeStyles.createGroupingSourceCodeLocation(groupingPayload, this._ownerStyleSheet);
 
         this.dispatchEventToListeners(WI.CSSGrouping.Event.TextChanged);
     }
@@ -177,6 +168,14 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         console.assert(this._type === WI.CSSGrouping.Type.StyleRule, this._type);
         return "";
+    }
+
+    get headerText()
+    {
+        let prefix = this.prefix;
+        if (!this._text)
+            return prefix;
+        return prefix ? `${prefix} ${this._text}` : this._text;
     }
 };
 

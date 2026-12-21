@@ -58,6 +58,11 @@ class Document;
 class Element;
 class InspectorStyleSheet;
 
+namespace Style {
+class InspectorCSSOMWrappers;
+class RuleSet;
+}
+
 enum class StyleSheetMutation : uint8_t;
 
 using FlatRuleSourceDataList = Vector<RefPtr<CSSRuleSourceData>>;
@@ -220,6 +225,7 @@ public:
     RefPtr<Inspector::Protocol::CSS::Grouping> buildObjectForGrouping(CSSRule*);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupings(CSSRule&);
     RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForAppliedMixinRule(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules, const InspectorStyle::PrivateScopes* = nullptr);
+    RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::ApplyRule>> buildArrayForApplyRules(CSSRule&, const Style::RuleSet&, Style::InspectorCSSOMWrappers&);
 
     virtual ExceptionOr<void> setRuleStyleText(const InspectorCSSId&, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText);
 
@@ -250,6 +256,7 @@ protected:
 private:
     void appendGroupings(JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>&, CSSRule&, const CSSRule* outerAncestor);
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupingsInMixinApplications(CSSRule&, const Vector<Ref<CSSRule>>& replacedRules);
+    Ref<Inspector::Protocol::CSS::ApplyRule> buildObjectForApplyRule(CSSRule&, CSSRule& block, const Style::RuleSet&, Style::InspectorCSSOMWrappers&, const Vector<size_t>& lineEndings);
     friend class InspectorStyle;
 
     static void collectFlatRules(RefPtr<CSSRuleList>&&, Vector<RefPtr<CSSRule>>* result);

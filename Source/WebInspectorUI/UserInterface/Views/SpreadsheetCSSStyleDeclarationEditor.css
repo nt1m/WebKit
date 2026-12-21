@@ -30,7 +30,11 @@
     font-size: 11px;
     color: var(--text-color-tertiary);
     -webkit-user-select: text;
+}
 
+/* The @apply rules of a section look like its declarations. */
+.spreadsheet-style-declaration-editor,
+.spreadsheet-css-declaration > .apply-rules {
     --background-color-selected: var(--selected-text-background-color);
     --border-color-selected: var(--selected-background-color);
     --property-checkbox-width: 17px;
@@ -41,7 +45,8 @@
     height: 2px;
 }
 
-.spreadsheet-style-declaration-editor .property {
+.spreadsheet-style-declaration-editor .property,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary {
     padding-right: var(--css-declaration-horizontal-padding);
     padding-left: var(--property-indentation);
     border-right: 2px solid transparent;
@@ -152,15 +157,18 @@ body.meta-key-pressed .spreadsheet-style-declaration-editor > .property.deprecat
     text-decoration-color: var(--text-color-secondary);
 }
 
-.spreadsheet-style-declaration-editor .property.has-warning {
+.spreadsheet-style-declaration-editor .property.has-warning,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.has-warning {
     background-color: var(--warning-background-color-secondary);
 }
 
-.spreadsheet-style-declaration-editor .property .warning {
+.spreadsheet-style-declaration-editor .property .warning,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .warning {
     display: none;
 }
 
-.spreadsheet-style-declaration-editor .property.has-warning .warning {
+.spreadsheet-style-declaration-editor .property.has-warning .warning,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.has-warning > .warning {
     position: absolute;
     right: 0;
     display: inline-block;
@@ -185,15 +193,17 @@ body.meta-key-pressed .spreadsheet-style-declaration-editor > .property.deprecat
     background-color: var(--diff-addition-background-color);
 }
 
-.spreadsheet-style-declaration-editor .property.selected {
+.spreadsheet-style-declaration-editor .property.selected,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.selected {
     background-color: var(--background-color-selected);
 }
 
-body:is(.window-docked-inactive, .window-inactive) .spreadsheet-style-declaration-editor .property.selected {
+body:is(.window-docked-inactive, .window-inactive) :is(.spreadsheet-style-declaration-editor .property, .spreadsheet-css-declaration > .apply-rules .apply-rule > .summary).selected {
     background-color: var(--selected-background-color-unfocused);
 }
 
-.spreadsheet-style-declaration-editor .property.selected:focus {
+.spreadsheet-style-declaration-editor .property.selected:focus,
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary.selected:focus {
     border-left-color: var(--border-color-selected);
 }
 
