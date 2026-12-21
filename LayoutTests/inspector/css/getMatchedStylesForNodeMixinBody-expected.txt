@@ -1,0 +1,56 @@
+Tests for the mixin bodies of the @apply rules of the CSS.getMatchedStyleForNode command.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.MixinBody
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.OrderAndGroupings
+"#order-and-groupings" @apply --body { --contents: 1; }
+  mixin "--body"
+    declarations { --a: 1; }
+    "&.matching" { --b: 2; }
+    @media (min-width: 0px) > declarations { --d: 4; }
+    @media (min-width: 0px) > "&.matching" { --e: 5; }
+    @apply --inner
+      mixin "--inner"
+        declarations { --inner: 1; }
+    @contents { --contents: 1; }
+    declarations { --g: 7; }
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.NestedApplyRuleInGrouping
+"#nested-apply-rule-in-grouping" @apply --apply-in-grouping;
+  mixin "--apply-in-grouping"
+    @supports (color: green) > @apply --inner
+      mixin "--inner"
+        declarations { --inner: 1; }
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.ContentsFallback
+"#contents-fallback" @apply --with-fallback;
+  mixin "--with-fallback"
+    @contents > declarations { --fallback: 1; }
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.ContentsInGrouping
+"#contents-in-grouping" @apply --contents-in-media { --contents: 1; }
+  mixin "--contents-in-media"
+    declarations { --before-media: 1; }
+    @media (min-width: 0px) > @contents { --contents: 1; }
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.TwoApplications
+"#two-applications" @apply --twice(1);
+  mixin "--twice(--value)"
+    declarations { --twice: var(--value); }
+".second-application" @apply --twice(2);
+  mixin "--twice(--value)"
+    declarations { --twice: var(--value); /* overridden */ }
+PASS: The applications should not share a rule.
+PASS: The applications should not share a style.
+
+-- Running test case: CSS.getMatchedStyleForNode.MixinBody.Refresh
+"#refresh" @apply --refresh;
+  mixin "--refresh"
+    declarations { --always: 1; }
+After adding the class:
+"#refresh" @apply --refresh;
+  mixin "--refresh"
+    declarations { --always: 1; }
+    "&.matching" { --matching: 1; }
+PASS: The @apply rule should be the same object.
+

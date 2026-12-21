@@ -184,21 +184,61 @@
 .spreadsheet-css-declaration > .apply-rules {
     position: relative;
 
+    --apply-rule-disclosure-button-width: 13px;
     --block-indentation: 13px;
 }
 
-/* The groupings of the @apply rules are blocks around them, like in the style sheet. */
-.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer) {
+/* The groupings of the @apply rules are blocks around them, like in the style sheet, and so are the ones of the mixin bodies. */
+.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer),
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .mixin-body :is(.mixin-header, .mixin-footer) {
     padding-inline-start: var(--property-indentation);
     color: var(--text-color);
 }
 
-.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer) .punctuation {
+.spreadsheet-css-declaration > .apply-rules :is(.block-header, .block-footer, .mixin-body) .punctuation {
     color: var(--text-color-tertiary);
 }
 
 .spreadsheet-css-declaration > .apply-rules .block-contents {
     padding-inline-start: var(--block-indentation);
+}
+
+/* The disclosure buttons of all the @apply rules take their space, so that the @apply rules line up. */
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .disclosure-button {
+    display: inline-block;
+    width: calc(var(--apply-rule-disclosure-button-width) - 2px);
+    height: calc(var(--apply-rule-disclosure-button-width) - 2px);
+    margin: 0;
+    margin-inline-end: 2px;
+    padding: 0;
+    vertical-align: -2px;
+    border: 0;
+    background-color: transparent;
+    background-image: url(../Images/DisclosureTriangles.svg#closed-normal);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 11px 11px;
+    appearance: none;
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .disclosure-button:disabled {
+    visibility: hidden;
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule.expanded > .summary > .content > .disclosure-button {
+    background-image: url(../Images/DisclosureTriangles.svg#open-normal);
+}
+
+/* The mixin body is under the @apply rule, after its disclosure button. */
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .mixin-body {
+    padding-inline-start: var(--apply-rule-disclosure-button-width);
+}
+
+.spreadsheet-css-declaration > .apply-rules .apply-rule > .mixin-body > .mixin-header > .go-to-arrow {
+    width: 10px;
+    height: 10px;
+    margin-inline-start: 2px;
+    vertical-align: -1px;
 }
 
 .spreadsheet-css-declaration > .apply-rules .apply-rule > .summary > .content > .at-keyword {

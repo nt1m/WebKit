@@ -895,6 +895,7 @@ localizedStrings["Global Lexical Environment"] = "Global Lexical Environment";
 /* Settings tab checkbox label for whether the global search should populate from the current selection. */
 localizedStrings["Global Search From Selection @ Settings"] = "%s from selection";
 localizedStrings["Global Variables"] = "Global Variables";
+localizedStrings["Go to mixin"] = "Go to mixin";
 localizedStrings["Go to variable"] = "Go to variable";
 localizedStrings["Grammar"] = "Grammar";
 /* Name of Graphics Tab */

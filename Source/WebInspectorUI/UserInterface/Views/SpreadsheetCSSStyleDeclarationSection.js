@@ -43,6 +43,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._applyRulesElement = null;
         this._applyRuleViews = [];
         this._applyRuleBlockHeaderElements = [];
+        this._expandedApplyRuleKeys = new Set;
+        this._propertyVisibilityMode = null;
+        this._mouseDownEditor = null;
         this._filterText = null;
         this._shouldFocusSelectorElement = false;
         this._wasEditing = false;
@@ -63,9 +66,18 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         return this._style.editable;
     }
 
+    // The declarations of the mixins of the @apply rules can be edited too.
+    get hasLockedStyle()
+    {
+        return this._style.locked || this._applyRuleViews.some((applyRuleView) => applyRuleView.hasLockedStyle);
+    }
+
     set propertyVisibilityMode(propertyVisibilityMode)
     {
+        this._propertyVisibilityMode = propertyVisibilityMode;
         this._propertiesEditor.propertyVisibilityMode = propertyVisibilityMode;
+        for (let applyRuleView of this._applyRuleViews)
+            applyRuleView.propertyVisibilityMode = propertyVisibilityMode;
     }
 
     initialLayout()
@@ -206,6 +218,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             this._propertiesEditor.startEditingFirstProperty();
     }
 
+    startEditingLastProperty()
+    {
+        this._editors.findLast((editor) => editor.style.editable).startEditingLastProperty();
+    }
+
     highlightProperty(property)
     {
         // When navigating from the Computed panel to the Styles panel, the latter
@@ -222,8 +239,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
                 return false;
 
             this._element.scrollIntoView();
-            applyRuleView.selected = true;
-            return true;
+            return applyRuleView.highlightProperty(property);
         }
 
         if (this._propertiesEditor.highlightProperty(property)) {
@@ -239,7 +255,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._propertiesEditor.deselectProperties();
 
         for (let applyRuleView of this._applyRuleViews)
-            applyRuleView.selected = false;
+            applyRuleView.deselectProperties();
     }
 
     // SpreadsheetRuleHeaderField delegate
@@ -300,11 +316,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorStartEditingAdjacentRule(propertiesEditor, delta)
     {
-        if (!this._delegate)
-            return;
-
-        if (this._delegate.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule)
-            this._delegate.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule(this, delta);
+        this._startEditingAdjacentEditor(propertiesEditor, delta);
     }
 
     spreadsheetCSSStyleDeclarationEditorPropertyBlur(event, property)
@@ -315,10 +327,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorPropertyMouseEnter(event, property)
     {
-        if (this._isMousePressed) {
-            let index = parseInt(property.element.dataset.propertyIndex);
-            this._propertiesEditor.selectProperties(this._mouseDownIndex, index);
-        }
+        this._extendMouseSelection(this._propertiesEditor, property);
     }
 
     spreadsheetCSSStyleDeclarationEditorSelectProperty(property)
@@ -334,6 +343,47 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorStyleLockedChanged(editor, locked)
     {
+        this._delegate?.spreadsheetCSSStyleDeclarationSectionStyleLockedChanged(this, locked);
+    }
+
+    // SpreadsheetApplyRule delegate
+
+    spreadsheetApplyRuleStartEditingAdjacentRule(applyRuleView, editor, delta)
+    {
+        this._startEditingAdjacentEditor(editor, delta);
+    }
+
+    spreadsheetApplyRulePropertyBlur(applyRuleView, event, property)
+    {
+        if (!this._isMousePressed)
+            this._editorForElement(property.element)?.deselectProperties();
+    }
+
+    spreadsheetApplyRulePropertyMouseEnter(applyRuleView, event, property)
+    {
+        let editor = this._editorForElement(property.element);
+        if (editor)
+            this._extendMouseSelection(editor, property);
+    }
+
+    spreadsheetApplyRuleSelectProperty(applyRuleView, property)
+    {
+        this.spreadsheetCSSStyleDeclarationEditorSelectProperty(property);
+    }
+
+    spreadsheetApplyRuleSetAllPropertyVisibilityMode(applyRuleView, propertyVisibilityMode)
+    {
+        this._delegate?.spreadsheetCSSStyleDeclarationSectionSetAllPropertyVisibilityMode?.(this, propertyVisibilityMode);
+    }
+
+    spreadsheetApplyRuleStyleLockedChanged(applyRuleView, locked)
+    {
+        // The mixin bodies containing the declarations that were edited can be rendered again.
+        if (!locked) {
+            for (let otherApplyRuleView of this._applyRuleViews)
+                otherApplyRuleView.needsLayout();
+        }
+
         this._delegate?.spreadsheetCSSStyleDeclarationSectionStyleLockedChanged(this, locked);
     }
 
@@ -355,6 +405,42 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
     {
         // Re-render selector for syntax highlighting.
         this._renderSelector();
+    }
+
+    // The editor of the declarations of the rule, then the ones of the mixins of its @apply rules, in their order.
+    get _editors()
+    {
+        return [this._propertiesEditor, ...this._applyRuleViews.flatMap((applyRuleView) => applyRuleView.editors)];
+    }
+
+    _editorForElement(element)
+    {
+        return this._editors.find((editor) => editor.element.contains(element)) || null;
+    }
+
+    _startEditingAdjacentEditor(editor, delta)
+    {
+        // The declarations of a mixin aren't editable when its style sheet isn't.
+        let editors = this._editors.filter((otherEditor) => otherEditor === editor || otherEditor.style.editable);
+        let adjacentEditor = editors[editors.indexOf(editor) + delta];
+        if (!adjacentEditor) {
+            this._delegate?.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule?.(this, delta);
+            return;
+        }
+
+        if (delta > 0)
+            adjacentEditor.startEditingFirstProperty();
+        else
+            adjacentEditor.startEditingLastProperty();
+    }
+
+    _extendMouseSelection(editor, property)
+    {
+        if (!this._isMousePressed || editor !== this._mouseDownEditor)
+            return;
+
+        let index = parseInt(property.element.dataset.propertyIndex);
+        editor.selectProperties(this._mouseDownIndex, index);
     }
 
     _renderApplyRules()
@@ -387,7 +473,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             for (let grouping of groupings.slice(depth))
                 blocks.push({grouping, contentsElement: this._createApplyRulesBlock(blocks.at(-1)?.contentsElement || this._applyRulesElement, grouping.headerText)});
 
-            let applyRuleView = new WI.SpreadsheetApplyRule(applyRule);
+            let applyRuleView = new WI.SpreadsheetApplyRule(this, applyRule, {expandedKeys: this._expandedApplyRuleKeys, propertyVisibilityMode: this._propertyVisibilityMode});
             (blocks.at(-1)?.contentsElement || this._applyRulesElement).append(applyRuleView.element);
             this.addSubview(applyRuleView);
 
@@ -649,11 +735,16 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (event.button !== 0)
             return;
 
-        this._wasEditing = this._propertiesEditor.editing || document.activeElement === this._selectorElement;
+        // The declarations of the mixins of the @apply rules have their own editors.
+        let editors = this._editors;
+        this._wasEditing = editors.some((editor) => editor.editing) || document.activeElement === this._selectorElement;
 
         let propertyElement = event.target.closest(".property");
-        if (!propertyElement)
+        let editor = propertyElement && this._editorForElement(propertyElement);
+        if (!editor)
             return;
+
+        this._mouseDownEditor = editor;
 
         this._isMousePressed = true;
 
@@ -668,10 +759,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         window.addEventListener("click", this._handleWindowClick.bind(this), {capture: true, once: true});
 
         let propertyIndex = parseInt(propertyElement.dataset.propertyIndex);
-        if (event.shiftKey && this._propertiesEditor.hasSelectedProperties())
-            this._propertiesEditor.extendSelectedProperties(propertyIndex);
+        if (event.shiftKey && editor.hasSelectedProperties())
+            editor.extendSelectedProperties(propertyIndex);
         else {
-            this._propertiesEditor.deselectProperties();
+            for (let otherEditor of editors)
+                otherEditor.deselectProperties();
             this._mouseDownPoint = WI.Point.fromEvent(event);
             if (!this._boundHandleWindowMouseMove)
                 this._boundHandleWindowMouseMove = this._handleWindowMouseMove.bind(this);
@@ -783,7 +875,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     _handleWindowClick(event)
     {
-        if (this._propertiesEditor.hasSelectedProperties()) {
+        if (this._mouseDownEditor?.hasSelectedProperties()) {
             // Don't start editing name/value if there's selection.
             event.stop();
         }
@@ -797,9 +889,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (this._mouseDownPoint.distance(WI.Point.fromEvent(event)) < 8)
             return;
 
-        if (!this._propertiesEditor.hasSelectedProperties()) {
+        if (this._mouseDownEditor && !this._mouseDownEditor.hasSelectedProperties()) {
             console.assert(!isNaN(this._mouseDownIndex));
-            this._propertiesEditor.selectProperties(this._mouseDownIndex, this._mouseDownIndex);
+            this._mouseDownEditor.selectProperties(this._mouseDownIndex, this._mouseDownIndex);
         }
 
         window.removeEventListener("mousemove", this._boundHandleWindowMouseMove);
@@ -808,13 +900,23 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     _handleClick(event)
     {
+        let mouseDownEditor = this._mouseDownEditor;
         this._stopSelection();
 
-        if (this._wasEditing || this._propertiesEditor.hasSelectedProperties())
+        if (this._wasEditing || this._editors.some((editor) => editor.hasSelectedProperties()))
             return;
 
         if (window.getSelection().type === "Range")
             return;
+
+        // Clicking a declaration of a mixin adds a declaration after it, like for the other declarations.
+        if (this._applyRulesElement.contains(event.target)) {
+            if (mouseDownEditor && event.target.classList.contains(WI.SpreadsheetStyleProperty.StyleClassName)) {
+                event.stop();
+                mouseDownEditor.addBlankProperty(parseInt(event.target.dataset.propertyIndex) + 1);
+            }
+            return;
+        }
 
         event.stop();
 
@@ -843,7 +945,8 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         // "copy" and "cut" events won't fire on SpreadsheetCSSStyleDeclarationEditor unless it has text selected.
         // Placing a text caret inside of a property has no visible effects but it allows the events to fire.
-        this._propertiesEditor.placeTextCaretInFocusedProperty();
+        (this._mouseDownEditor || this._propertiesEditor).placeTextCaretInFocusedProperty();
+        this._mouseDownEditor = null;
 
         window.removeEventListener("mousemove", this._boundHandleWindowMouseMove);
         this._mouseDownPoint = null;

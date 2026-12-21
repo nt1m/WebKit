@@ -31,6 +31,7 @@ WI.CSSApplyRule = class CSSApplyRule extends WI.Object
         super();
 
         this._addedRules = [];
+        this._mixinBodyItems = null;
         this.update(properties);
     }
 
@@ -73,6 +74,7 @@ WI.CSSApplyRule = class CSSApplyRule extends WI.Object
         this._contentsBlock = contentsBlock || null;
         this._mixin = mixin || null;
         this._status = status || null;
+        this._mixinBodyItems = null;
 
         this.dispatchEventToListeners(WI.CSSApplyRule.Event.Changed);
     }
@@ -83,6 +85,15 @@ WI.CSSApplyRule = class CSSApplyRule extends WI.Object
     get hasMatchingRules()
     {
         return !!this._addedRules.length;
+    }
+
+    // The mixin body as it applies to the node, in its order: each rule that the mixin application adds, with its groupings in
+    // the mixin body, and the @apply and @contents rules of the mixin body whose mixin applications and contents blocks add the
+    // other rules. The rules of the mixin body that don't match the node aren't in it.
+    get mixinBodyItems()
+    {
+        this._mixinBodyItems ??= this._createMixinBodyItems();
+        return this._mixinBodyItems;
     }
 
     generateFormattedText({multiline, indentLevel = 0} = {})
@@ -116,8 +127,68 @@ WI.CSSApplyRule = class CSSApplyRule extends WI.Object
     {
         console.assert(Array.isArray(addedRules), addedRules);
         this._addedRules = addedRules;
+        this._mixinBodyItems = null;
 
         this.dispatchEventToListeners(WI.CSSApplyRule.Event.Changed);
+    }
+
+    // Private
+
+    _createMixinBodyItems()
+    {
+        let items = [];
+        let addedRulesForReplacedGrouping = new Map;
+
+        for (let rule of this._addedRules) {
+            // The applied groupings are innermost first. The ones before the @mixin rule of this mixin application are in the
+            // mixin body, and an @apply rule is in them once at most, since a mixin doesn't apply itself.
+            let appliedGroupings = rule.appliedGroupings;
+            let index = appliedGroupings.findLastIndex((grouping) => grouping.type === WI.CSSGrouping.Type.ApplyRule && Object.shallowEqual(grouping.id, this._id));
+            console.assert(index > 0 && appliedGroupings[index - 1].type === WI.CSSGrouping.Type.MixinRule, appliedGroupings);
+            let groupingsInMixinBody = appliedGroupings.slice(0, index - 1);
+
+            // The outermost @apply or @contents rule of the mixin body that something replaces has the rule.
+            let replacedIndex = groupingsInMixinBody.findLastIndex((grouping) => grouping.isReplaced);
+            if (replacedIndex === -1) {
+                items.push({groupings: groupingsInMixinBody.toReversed(), rule});
+                continue;
+            }
+
+            let replacedGrouping = groupingsInMixinBody[replacedIndex];
+            let addedRules = addedRulesForReplacedGrouping.get(replacedGrouping);
+            if (!addedRules) {
+                addedRules = [];
+                addedRulesForReplacedGrouping.set(replacedGrouping, addedRules);
+
+                let item = {groupings: groupingsInMixinBody.slice(replacedIndex + 1).toReversed()};
+                if (replacedGrouping.type === WI.CSSGrouping.Type.ApplyRule) {
+                    item.applyRule = new WI.CSSApplyRule({
+                        id: replacedGrouping.id,
+                        text: replacedGrouping.text,
+                        sourceCodeLocation: replacedGrouping.sourceCodeLocation,
+                        mixin: groupingsInMixinBody[replacedIndex - 1],
+                    });
+                } else {
+                    // A contents block only has declarations.
+                    console.assert(replacedGrouping.type === WI.CSSGrouping.Type.ContentsRule, replacedGrouping);
+                    item.contentsRule = replacedGrouping;
+                }
+                item.addedRules = addedRules;
+                items.push(item);
+            }
+            addedRules.push(rule);
+        }
+
+        for (let item of items) {
+            if (item.applyRule)
+                item.applyRule.addedRules = item.addedRules;
+        }
+
+        // The rules of a style sheet are in the order of their ordinals, and the rules of a mixin body are in the style sheet of
+        // the mixin. The rules of a contents block are in the style sheet of the @apply rule.
+        let ordinal = (item) => (item.rule || item.applyRule || item.contentsRule).id?.ordinal ?? Infinity;
+        items.sort((a, b) => ordinal(a) - ordinal(b));
+        return items;
     }
 };
 

@@ -25,14 +25,21 @@
 
 WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 {
-    constructor(applyRule)
+    constructor(delegate, applyRule, {parentKey, expandedKeys, propertyVisibilityMode} = {})
     {
         console.assert(applyRule instanceof WI.CSSApplyRule, applyRule);
 
         super();
 
+        this._delegate = delegate || null;
         this._applyRule = applyRule;
         this._selected = false;
+
+        // The same @apply rule can be in the mixin bodies of several mixin applications.
+        this._key = parentKey ? `${parentKey}/${applyRule.stringId}` : applyRule.stringId;
+        this._isInMixinBody = !!parentKey;
+        this._expandedKeys = expandedKeys || new Set;
+        this._propertyVisibilityMode = propertyVisibilityMode || null;
 
         this.element.classList.add("apply-rule");
 
@@ -54,6 +61,14 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._contentElement = null;
         this._keywordElement = null;
         this._preludeElement = null;
+
+        this._mixinBodyElement = null;
+        this._mixinBodyHeaderElements = [];
+        this._renderedAddedRules = null;
+        this._renderedMixinHeaderText = null;
+        this._editors = [];
+        this._nestedApplyRuleViews = [];
+        this._mixinBodyViews = [];
     }
 
     // Public
@@ -72,6 +87,88 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
             this._summaryElement.focus();
     }
 
+    get expandable()
+    {
+        return !!this._applyRule.mixin;
+    }
+
+    get expanded()
+    {
+        return this.expandable && this._expandedKeys.has(this._key);
+    }
+
+    set expanded(expanded)
+    {
+        if (!this.expandable || this.expanded === expanded)
+            return;
+
+        if (expanded)
+            this._expandedKeys.add(this._key);
+        else
+            this._expandedKeys.delete(this._key);
+
+        this._updateMixinBody();
+        this._disclosureButton?.setAttribute("aria-expanded", this.expanded);
+    }
+
+    get hasLockedStyle()
+    {
+        return this._editors.some((editor) => editor.style.locked) || this._nestedApplyRuleViews.some((applyRuleView) => applyRuleView.hasLockedStyle);
+    }
+
+    // The editors of the mixin body, including the ones of the @apply rules of the mixin body, in their order.
+    get editors()
+    {
+        return this._mixinBodyViews.flatMap((view) => view instanceof WI.SpreadsheetApplyRule ? view.editors : [view]);
+    }
+
+    set propertyVisibilityMode(propertyVisibilityMode)
+    {
+        this._propertyVisibilityMode = propertyVisibilityMode;
+
+        for (let editor of this._editors)
+            editor.propertyVisibilityMode = propertyVisibilityMode;
+        for (let applyRuleView of this._nestedApplyRuleViews)
+            applyRuleView.propertyVisibilityMode = propertyVisibilityMode;
+    }
+
+    // Expands the @apply rules adding the rule of the property, and selects it.
+    highlightProperty(property)
+    {
+        let rule = property.ownerStyle.ownerRule;
+        if (!this._applyRule.addedRules.includes(rule))
+            return false;
+
+        this.expanded = true;
+
+        for (let editor of this._editors) {
+            if (editor.style !== property.ownerStyle)
+                continue;
+
+            editor.updateLayout();
+            if (editor.highlightProperty(property))
+                return true;
+        }
+
+        for (let applyRuleView of this._nestedApplyRuleViews) {
+            if (applyRuleView.highlightProperty(property))
+                return true;
+        }
+
+        this.selected = true;
+        return true;
+    }
+
+    deselectProperties()
+    {
+        this.selected = false;
+
+        for (let editor of this._editors)
+            editor.deselectProperties();
+        for (let applyRuleView of this._nestedApplyRuleViews)
+            applyRuleView.deselectProperties();
+    }
+
     applyFilter(filterText)
     {
         this._filterText = filterText;
@@ -79,14 +176,72 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
             this.updateLayout();
 
         let lowerCaseFilterText = filterText.toLowerCase();
-        let matches = false;
-        for (let element of [this._keywordElement, this._preludeElement]) {
+        let matchesElement = (element) => {
             let elementMatches = element.textContent.toLowerCase().includes(lowerCaseFilterText);
             element.classList.toggle(WI.GeneralStyleDetailsSidebarPanel.FilterMatchSectionClassName, elementMatches);
-            matches ||= elementMatches;
-        }
-        this._contentElement.classList.toggle(WI.GeneralStyleDetailsSidebarPanel.NoFilterMatchInPropertyClassName, !matches);
-        return matches;
+            return elementMatches;
+        };
+
+        let matchesSummary = false;
+        for (let element of [this._keywordElement, this._preludeElement])
+            matchesSummary = matchesElement(element) || matchesSummary;
+
+        let matchesMixinBody = false;
+        for (let element of this._mixinBodyHeaderElements)
+            matchesMixinBody = matchesElement(element) || matchesMixinBody;
+        for (let editor of this._editors)
+            editor.applyFilter(filterText);
+        for (let applyRuleView of this._nestedApplyRuleViews)
+            matchesMixinBody = applyRuleView.applyFilter(filterText) || matchesMixinBody;
+
+        // The declarations of the mixin are where the @apply rule is, even when they aren't shown.
+        matchesMixinBody ||= this._applyRule.addedRules.some((rule) => rule.style.visibleProperties.some((property) => property.text.toLowerCase().includes(lowerCaseFilterText)));
+
+        this._contentElement.classList.toggle(WI.GeneralStyleDetailsSidebarPanel.NoFilterMatchInPropertyClassName, !matchesSummary && !matchesMixinBody);
+        return matchesSummary || matchesMixinBody;
+    }
+
+    // SpreadsheetCSSStyleDeclarationEditor delegate
+
+    spreadsheetCSSStyleDeclarationEditorStartEditingRuleSelector()
+    {
+        // The selectors of the rules of a mixin aren't editable where the mixin is applied, so this goes to the editor before.
+        let editor = this._editors.find((editor) => editor.element.contains(document.activeElement)) || this._editors[0];
+        this._delegate?.spreadsheetApplyRuleStartEditingAdjacentRule?.(this, editor, -1);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorStartEditingAdjacentRule(editor, delta)
+    {
+        this._delegate?.spreadsheetApplyRuleStartEditingAdjacentRule?.(this, editor, delta);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorPropertyBlur(event, property)
+    {
+        this._delegate?.spreadsheetApplyRulePropertyBlur?.(this, event, property);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorPropertyMouseEnter(event, property)
+    {
+        this._delegate?.spreadsheetApplyRulePropertyMouseEnter?.(this, event, property);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorSelectProperty(property)
+    {
+        this._delegate?.spreadsheetApplyRuleSelectProperty?.(this, property);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorSetAllPropertyVisibilityMode(editor, propertyVisibilityMode)
+    {
+        this._delegate?.spreadsheetApplyRuleSetAllPropertyVisibilityMode?.(this, propertyVisibilityMode);
+    }
+
+    spreadsheetCSSStyleDeclarationEditorStyleLockedChanged(editor, locked)
+    {
+        // The mixin body isn't rendered again while one of its declarations is edited.
+        if (!locked)
+            this.needsLayout();
+
+        this._delegate?.spreadsheetApplyRuleStyleLockedChanged?.(this, locked);
     }
 
     // Protected
@@ -115,6 +270,8 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
         this._summaryElement.removeChildren();
         this._render();
 
+        this._updateMixinBody();
+
         if (this._filterText)
             this.applyFilter(this._filterText);
     }
@@ -140,6 +297,19 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 
         this._contentElement = this._summaryElement.appendChild(document.createElement("span"));
         this._contentElement.className = "content";
+
+        this._disclosureButton = this._contentElement.appendChild(document.createElement("button"));
+        this._disclosureButton.className = "disclosure-button";
+        this._disclosureButton.tabIndex = -1;
+        this._disclosureButton.disabled = !this.expandable;
+        this._disclosureButton.setAttribute("aria-expanded", this.expanded);
+        this._disclosureButton.addEventListener("mousedown", (event) => {
+            event.stopPropagation();
+        });
+        this._disclosureButton.addEventListener("click", (event) => {
+            event.stop();
+            this.expanded = !this.expanded;
+        });
 
         // The groupings of the @apply rule are blocks around it.
         this._keywordElement = this._contentElement.appendChild(document.createElement("span"));
@@ -169,6 +339,7 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
             });
         }
 
+        // An @apply rule of a mixin body only has its prelude, and its contents block is in its expanded mixin body.
         if (this._applyRule.contentsBlock) {
             this._contentElement.appendChild(this._createPunctuationElement(" { "));
             for (let declaration of this._applyRule.contentsBlock) {
@@ -178,11 +349,182 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
                 this._contentElement.append(" ");
             }
             this._contentElement.appendChild(this._createPunctuationElement("}"));
-        } else
+        } else if (!this._isInMixinBody)
             this._contentElement.appendChild(this._createPunctuationElement(";"));
 
         let warningElement = this._summaryElement.appendChild(document.createElement("span"));
         warningElement.className = "warning";
+    }
+
+    _updateMixinBody()
+    {
+        if (!this.expanded) {
+            if (this._mixinBodyElement)
+                this._removeMixinBody();
+            return;
+        }
+
+        // The editors update their declarations themselves, so the mixin body is only rendered again when its rules change, and
+        // not while one of its declarations is edited.
+        if (this._mixinBodyElement) {
+            if (Array.shallowEqual(this._renderedAddedRules, this._applyRule.addedRules) && this._renderedMixinHeaderText === this._applyRule.mixin.headerText)
+                return;
+            if (this.hasLockedStyle)
+                return;
+            this._removeMixinBody();
+        }
+
+        this._renderMixinBody();
+    }
+
+    _renderMixinBody()
+    {
+        console.assert(!this._mixinBodyElement);
+
+        this.element.classList.add("expanded");
+
+        this._mixinBodyElement = this.element.appendChild(document.createElement("div"));
+        this._mixinBodyElement.className = "mixin-body";
+
+        // The header of the mixin isn't editable where the mixin is applied, since changing it changes all its applications.
+        let mixin = this._applyRule.mixin;
+        let headerElement = this._mixinBodyElement.appendChild(document.createElement("div"));
+        headerElement.className = "mixin-header";
+        let headerTextElement = headerElement.appendChild(document.createElement("span"));
+        headerTextElement.textContent = mixin.headerText;
+        headerElement.appendChild(this._createPunctuationElement(" {"));
+        this._mixinBodyHeaderElements.push(headerTextElement);
+
+        if (mixin.sourceCodeLocation) {
+            let goToMixinButton = headerElement.appendChild(WI.createGoToArrowButton());
+            goToMixinButton.title = WI.UIString("Go to mixin");
+            goToMixinButton.addEventListener("click", (event) => {
+                event.stop();
+                WI.showSourceCodeLocation(mixin.sourceCodeLocation, {
+                    ignoreNetworkTab: true,
+                    ignoreSearchTab: true,
+                    initiatorHint: WI.TabBrowser.TabNavigationInitiator.LinkClick,
+                });
+            });
+        }
+
+        let contentsElement = this._mixinBodyElement.appendChild(document.createElement("div"));
+        contentsElement.className = "block-contents";
+        this._renderMixinBodyItems(contentsElement, this._applyRule.mixinBodyItems, 0);
+
+        let footerElement = this._mixinBodyElement.appendChild(document.createElement("div"));
+        footerElement.className = "mixin-footer";
+        footerElement.appendChild(this._createPunctuationElement("}"));
+
+        this._renderedAddedRules = this._applyRule.addedRules.slice();
+        this._renderedMixinHeaderText = mixin.headerText;
+    }
+
+    _removeMixinBody()
+    {
+        console.assert(this._mixinBodyElement);
+
+        for (let editor of this._editors) {
+            this.removeSubview(editor);
+            editor.style = null;
+        }
+        for (let applyRuleView of this._nestedApplyRuleViews)
+            this.removeSubview(applyRuleView);
+
+        this._editors = [];
+        this._nestedApplyRuleViews = [];
+        this._mixinBodyViews = [];
+        this._mixinBodyHeaderElements = [];
+        this._renderedAddedRules = null;
+        this._renderedMixinHeaderText = null;
+
+        this._mixinBodyElement.remove();
+        this._mixinBodyElement = null;
+
+        this.element.classList.remove("expanded");
+    }
+
+    // The items of a block are next to each other, since they are in the order of the mixin body.
+    _renderMixinBodyItems(parentElement, items, depth)
+    {
+        for (let i = 0; i < items.length;) {
+            let block = this._blockForMixinBodyItem(items[i], depth);
+            if (!block) {
+                this._renderMixinBodyItem(parentElement, items[i]);
+                ++i;
+                continue;
+            }
+
+            let end = i + 1;
+            while (end < items.length && this._blockForMixinBodyItem(items[end], depth)?.key === block.key)
+                ++end;
+
+            this._renderMixinBodyItems(this._createBlock(parentElement, block.headerText), items.slice(i, end), depth + 1);
+            i = end;
+        }
+    }
+
+    // The blocks containing an item of a mixin body are its groupings, then its own block, for a style rule, whose nested rules
+    // are in it too, or for a @contents rule.
+    _blockForMixinBodyItem(item, depth)
+    {
+        let blockForRule = (rule, headerText) => ({key: rule.id ? WI.CSSStyleDeclaration.stringIdForStyleId(rule.id) : rule, headerText});
+
+        if (depth < item.groupings.length)
+            return blockForRule(item.groupings[depth], item.groupings[depth].headerText);
+
+        if (depth === item.groupings.length) {
+            if (item.rule && !item.rule.isImplicitlyNested)
+                return blockForRule(item.rule, item.rule.selectorText);
+            if (item.contentsRule)
+                return blockForRule(item.contentsRule, item.contentsRule.headerText);
+        }
+
+        return null;
+    }
+
+    _renderMixinBodyItem(parentElement, item)
+    {
+        if (item.applyRule) {
+            let applyRuleView = new WI.SpreadsheetApplyRule(this._delegate, item.applyRule, {parentKey: this._key, expandedKeys: this._expandedKeys, propertyVisibilityMode: this._propertyVisibilityMode});
+            parentElement.append(applyRuleView.element);
+            this.addSubview(applyRuleView);
+            this._nestedApplyRuleViews.push(applyRuleView);
+            this._mixinBodyViews.push(applyRuleView);
+            return;
+        }
+
+        for (let rule of item.contentsRule ? item.addedRules : [item.rule]) {
+            let editor = new WI.SpreadsheetCSSStyleDeclarationEditor(this, rule.style);
+            if (this._propertyVisibilityMode)
+                editor.propertyVisibilityMode = this._propertyVisibilityMode;
+            parentElement.append(editor.element);
+            this.addSubview(editor);
+            this._editors.push(editor);
+            this._mixinBodyViews.push(editor);
+        }
+    }
+
+    _createBlock(parentElement, headerText)
+    {
+        let blockElement = parentElement.appendChild(document.createElement("div"));
+        blockElement.className = "block";
+
+        let headerElement = blockElement.appendChild(document.createElement("div"));
+        headerElement.className = "block-header";
+        let headerTextElement = headerElement.appendChild(document.createElement("span"));
+        headerTextElement.textContent = headerText;
+        headerElement.appendChild(this._createPunctuationElement(" {"));
+        this._mixinBodyHeaderElements.push(headerTextElement);
+
+        let contentsElement = blockElement.appendChild(document.createElement("div"));
+        contentsElement.className = "block-contents";
+
+        let footerElement = blockElement.appendChild(document.createElement("div"));
+        footerElement.className = "block-footer";
+        footerElement.appendChild(this._createPunctuationElement("}"));
+
+        return contentsElement;
     }
 
     _createPunctuationElement(text)
@@ -203,11 +545,28 @@ WI.SpreadsheetApplyRule = class SpreadsheetApplyRule extends WI.View
 
     _handleSummaryKeyDown(event)
     {
-        if (event.key !== "Escape" || !this._selected)
+        if (!this._selected)
             return;
 
+        switch (event.key) {
+        case "Escape":
+            this.selected = false;
+            break;
+        case "ArrowRight":
+            if (!this.expandable || this.expanded)
+                return;
+            this.expanded = true;
+            break;
+        case "ArrowLeft":
+            if (!this.expanded)
+                return;
+            this.expanded = false;
+            break;
+        default:
+            return;
+        }
+
         event.stop();
-        this.selected = false;
     }
 
     _handleApplyRuleChanged(event)

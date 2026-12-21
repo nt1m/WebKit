@@ -1,0 +1,219 @@
+<!-- webkit-test-runner [ CSSMixinsEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.getMatchedStyleForNode.MixinBody");
+
+    function logMixinBodyItems(items, indent)
+    {
+        let previousGroupings = [];
+        for (let item of items) {
+            let groupings = item.groupings.map((grouping) => grouping.headerText);
+            let description = item.rule ? (item.rule.isImplicitlyNested ? "declarations" : `"${item.rule.selectorText}"`) : item.applyRule ? `@apply ${item.applyRule.text}` : item.contentsRule.headerText;
+            let declarations = (item.rule ? [item.rule] : item.contentsRule ? item.addedRules : []).map((rule) => `{ ${rule.style.enabledProperties.map((property) => property.text + (property.overridden ? " /* overridden */" : "")).join(" ")} }`).join(" ");
+            InspectorTest.log(`${indent}${groupings.length ? groupings.join(" > ") + " > " : ""}${description}${declarations ? " " + declarations : ""}`);
+            if (item.applyRule) {
+                InspectorTest.log(`${indent}  mixin "${item.applyRule.mixin.text}"`);
+                logMixinBodyItems(item.applyRule.mixinBodyItems, indent + "    ");
+            }
+        }
+    }
+
+    async function nodeStylesForSelector(selector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let domNode = WI.domManager.nodeForId(await documentNode.querySelector(selector));
+        InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+        let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+        await domNodeStyles.refresh();
+        return domNodeStyles;
+    }
+
+    function logApplyRules(domNodeStyles)
+    {
+        let applyRules = [];
+        let rules = domNodeStyles.matchedRules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author && !rule.appliedGroupings);
+        for (let rule of rules) {
+            for (let applyRule of rule.applyRules) {
+                InspectorTest.log(`"${rule.selectorText}" ${applyRule.generateFormattedText()}`);
+                InspectorTest.log(`  mixin "${applyRule.mixin.text}"`);
+                logMixinBodyItems(applyRule.mixinBodyItems, "    ");
+                applyRules.push(applyRule);
+            }
+        }
+        return applyRules;
+    }
+
+    function addTestCase({name, description, selector, handler})
+    {
+        suite.addTestCase({
+            name: "CSS.getMatchedStyleForNode.MixinBody." + name,
+            description,
+            async test() {
+                let domNodeStyles = await nodeStylesForSelector(selector);
+                let applyRules = logApplyRules(domNodeStyles);
+                await handler?.(domNodeStyles, applyRules);
+            },
+        });
+    }
+
+    addTestCase({
+        name: "OrderAndGroupings",
+        description: "The mixin body should have the rules matching the element in its order, in their groupings, and the @apply and @contents rules adding the other rules.",
+        selector: "#order-and-groupings",
+    });
+
+    addTestCase({
+        name: "NestedApplyRuleInGrouping",
+        description: "An @apply rule of a mixin body in a grouping should be in it.",
+        selector: "#nested-apply-rule-in-grouping",
+    });
+
+    addTestCase({
+        name: "ContentsFallback",
+        description: "Without a contents block, the fallback block of a @contents rule should be in the mixin body.",
+        selector: "#contents-fallback",
+    });
+
+    addTestCase({
+        name: "ContentsInGrouping",
+        description: "A contents block replacing a @contents rule in a grouping should be in it.",
+        selector: "#contents-in-grouping",
+    });
+
+    addTestCase({
+        name: "TwoApplications",
+        description: "Each application of a mixin should have its own rules.",
+        selector: "#two-applications",
+        handler(domNodeStyles, applyRules) {
+            let [firstRule, secondRule] = applyRules.map((applyRule) => applyRule.mixinBodyItems[0].rule);
+            InspectorTest.expectNotEqual(firstRule, secondRule, "The applications should not share a rule.");
+            InspectorTest.expectNotEqual(firstRule.style, secondRule.style, "The applications should not share a style.");
+        },
+    });
+
+    addTestCase({
+        name: "Refresh",
+        description: "After a refresh, an @apply rule should be the same object, with the mixin body of the rules matching the element.",
+        selector: "#refresh",
+        async handler(domNodeStyles, [applyRule]) {
+            let domNode = domNodeStyles.node;
+            let changed = applyRule.awaitEvent(WI.CSSApplyRule.Event.Changed);
+            await domNode.toggleClass("matching", true);
+            await domNodeStyles.refresh();
+            await changed;
+
+            InspectorTest.log("After adding the class:");
+            let [applyRuleAfterRefresh] = logApplyRules(domNodeStyles);
+            InspectorTest.expectEqual(applyRuleAfterRefresh, applyRule, "The @apply rule should be the same object.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    @mixin --inner {
+        --inner: 1;
+    }
+
+    @mixin --body {
+        --a: 1;
+        &.matching {
+            --b: 2;
+        }
+        &:hover {
+            --c: 3;
+        }
+        @media (min-width: 0px) {
+            --d: 4;
+            &.matching {
+                --e: 5;
+            }
+        }
+        @media (max-width: 0px) {
+            --f: 6;
+        }
+        @apply --inner;
+        @contents;
+        --g: 7;
+    }
+
+    #order-and-groupings {
+        @apply --body {
+            --contents: 1;
+        }
+    }
+
+    @mixin --apply-in-grouping {
+        @supports (color: green) {
+            @apply --inner;
+        }
+    }
+
+    #nested-apply-rule-in-grouping {
+        @apply --apply-in-grouping;
+    }
+
+    @mixin --with-fallback {
+        @contents {
+            --fallback: 1;
+        }
+    }
+
+    #contents-fallback {
+        @apply --with-fallback;
+    }
+
+    @mixin --contents-in-media {
+        --before-media: 1;
+        @media (min-width: 0px) {
+            @contents;
+        }
+    }
+
+    #contents-in-grouping {
+        @apply --contents-in-media {
+            --contents: 1;
+        }
+    }
+
+    @mixin --twice(--value) {
+        --twice: var(--value);
+    }
+
+    #two-applications {
+        @apply --twice(1);
+    }
+
+    .second-application {
+        @apply --twice(2);
+    }
+
+    @mixin --refresh {
+        --always: 1;
+        &.matching {
+            --matching: 1;
+        }
+    }
+
+    #refresh {
+        @apply --refresh;
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for the mixin bodies of the @apply rules of the CSS.getMatchedStyleForNode command.</p>
+    <div id="order-and-groupings" class="matching"></div>
+    <div id="nested-apply-rule-in-grouping"></div>
+    <div id="contents-fallback"></div>
+    <div id="contents-in-grouping"></div>
+    <div id="two-applications" class="second-application"></div>
+    <div id="refresh"></div>
+</body>
+</html>

@@ -200,7 +200,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
             let section = this._sections[index];
             if (section.editable) {
                 if (delta < 0)
-                    section._propertiesEditor.startEditingLastProperty();
+                    section.startEditingLastProperty();
                 else
                     section.startEditingFirstGroupingOrRuleSelector();
                 break;
@@ -238,7 +238,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
         if (!this._shouldRefreshSubviews)
             return;
 
-        if (this._sections.some((section) => section.style.locked))
+        if (this._sections.some((section) => section.hasLockedStyle))
             return;
 
         this._shouldRefreshSubviews = false;
